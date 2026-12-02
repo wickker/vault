@@ -8,12 +8,14 @@ UPDATE items
 SET deleted_at = NOW()
 WHERE id = $1
 AND clerk_user_id = $2
+AND deleted_at IS NULL
 RETURNING *;
 
 -- name: GetItem :one
-SELECT id, name, clerk_user_id
+SELECT id, name
 FROM items
 WHERE id = $1
+AND clerk_user_id = $2
 AND deleted_at IS NULL;
 
 -- name: ListItemsByUser :many
@@ -50,4 +52,5 @@ SET name = $1,
 category_id = $2
 WHERE id = $3
 AND clerk_user_id = $4
+AND deleted_at IS NULL
 RETURNING *;

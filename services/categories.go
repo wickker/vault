@@ -101,18 +101,15 @@ func (v *VaultService) DeleteCategory(ctx context.Context, request openapi.Delet
 		}, StatusCode: 500}, nil
 	}
 
-	category, err := v.queries.DeleteCategory(ctx, sqlc.DeleteCategoryParams{
+	_, err = v.queries.DeleteCategory(ctx, sqlc.DeleteCategoryParams{
 		ID:          request.CategoryId,
 		ClerkUserID: user.ID,
 	})
 	if err != nil {
 		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to delete category.")
-		return openapi.DeleteCategory5XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 500}, nil
-	}
-	if category.ID == 0 {
-		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to find category to delete.")
+		if isNotFound(err) {
+			return openapi.DeleteCategory4XXJSONResponse{Body: notFound, StatusCode: 404}, nil
+		}
 		return openapi.DeleteCategory5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -140,14 +137,11 @@ func (v *VaultService) UpdateCategory(ctx context.Context, request openapi.Updat
 	})
 	if err != nil {
 		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to update category.")
+		if isNotFound(err) {
+			return openapi.UpdateCategory4XXJSONResponse{Body: notFound, StatusCode: 404}, nil
+		}
 		return openapi.UpdateCategory5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
-		}, StatusCode: 500}, nil
-	}
-	if category.ID == 0 {
-		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to find category to update.")
-		return openapi.UpdateCategory5XXJSONResponse{Body: openapi.Error{
-			Message: "Item not found",
 		}, StatusCode: 500}, nil
 	}
 

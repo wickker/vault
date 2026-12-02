@@ -107,25 +107,24 @@ func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteIte
 	}()
 	qtx := v.queries.WithTx(tx)
 
-	item, err := qtx.DeleteItem(ctx, sqlc.DeleteItemParams{
+	_, err = qtx.DeleteItem(ctx, sqlc.DeleteItemParams{
 		ID:          request.ItemId,
 		ClerkUserID: user.ID,
 	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to delete item.")
+		if isNotFound(err) {
+			return openapi.DeleteItem4XXJSONResponse{Body: notFound, StatusCode: 404}, nil
+		}
 		return openapi.DeleteItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
-	if item.ID == 0 {
-		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to find item to delete.")
-		return openapi.DeleteItem5XXJSONResponse{Body: openapi.Error{
-			Message: "Item not found",
-		}, StatusCode: 500}, nil
-	}
 
-	// delete associated records
-	if _, err := qtx.DeleteRecords(ctx, request.ItemId); err != nil {
+	if _, err := qtx.DeleteRecords(ctx, sqlc.DeleteRecordsParams{
+		ItemID:      request.ItemId,
+		ClerkUserID: user.ID,
+	}); err != nil {
 		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to delete records.")
 		return openapi.DeleteItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
@@ -164,14 +163,11 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to update item.")
+		if isNotFound(err) {
+			return openapi.UpdateItem4XXJSONResponse{Body: notFound, StatusCode: 404}, nil
+		}
 		return openapi.UpdateItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
-		}, StatusCode: 500}, nil
-	}
-	if item.ID == 0 {
-		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to find item to update.")
-		return openapi.UpdateItem5XXJSONResponse{Body: openapi.Error{
-			Message: "Item not found",
 		}, StatusCode: 500}, nil
 	}
 

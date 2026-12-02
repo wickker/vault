@@ -16,11 +16,10 @@ import (
 
 const leakValue = "leak-check"
 
-// fakeDB answers the first okQueries QueryRow calls with a row owned by userID
-// and fails every later one.
 type fakeDB struct {
 	userID    string
 	okQueries int
+	failErr   error
 	calls     int
 }
 
@@ -29,22 +28,40 @@ func (f *fakeDB) Exec(context.Context, string, ...interface{}) (pgconn.CommandTa
 }
 
 func (f *fakeDB) Query(context.Context, string, ...interface{}) (pgx.Rows, error) {
-	return nil, errors.New("unexpected query")
+	return emptyRows{}, nil
 }
 
 func (f *fakeDB) QueryRow(context.Context, string, ...interface{}) pgx.Row {
 	f.calls++
-	return fakeRow{userID: f.userID, ok: f.calls <= f.okQueries}
+	if f.calls <= f.okQueries {
+		return fakeRow{userID: f.userID}
+	}
+	if f.failErr != nil {
+		return fakeRow{err: f.failErr}
+	}
+	return fakeRow{err: errors.New("db failed")}
 }
+
+type emptyRows struct{}
+
+func (emptyRows) Close()                                       {}
+func (emptyRows) Err() error                                   { return nil }
+func (emptyRows) CommandTag() pgconn.CommandTag                { return pgconn.CommandTag{} }
+func (emptyRows) FieldDescriptions() []pgconn.FieldDescription { return nil }
+func (emptyRows) Next() bool                                   { return false }
+func (emptyRows) Scan(...any) error                            { return nil }
+func (emptyRows) Values() ([]any, error)                       { return nil, nil }
+func (emptyRows) RawValues() [][]byte                          { return nil }
+func (emptyRows) Conn() *pgx.Conn                              { return nil }
 
 type fakeRow struct {
 	userID string
-	ok     bool
+	err    error
 }
 
 func (r fakeRow) Scan(dest ...any) error {
-	if !r.ok {
-		return errors.New("db failed")
+	if r.err != nil {
+		return r.err
 	}
 	for _, d := range dest {
 		switch p := d.(type) {
@@ -68,7 +85,7 @@ func TestRecordWritesLogUserIDAndNeverTheValue(t *testing.T) {
 		{"create, encrypt fails", "12345", 1, createRecord},
 		{"update, encrypt fails", "12345", 1, updateRecord},
 		{"create, insert fails", "0123456789abcdef", 1, createRecord},
-		{"update, update fails", "0123456789abcdef", 1, updateRecord},
+		{"update, update fails", "0123456789abcdef", 0, updateRecord},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

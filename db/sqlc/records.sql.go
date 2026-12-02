@@ -39,12 +39,21 @@ func (q *Queries) CreateRecord(ctx context.Context, arg CreateRecordParams) (Rec
 const deleteRecord = `-- name: DeleteRecord :one
 UPDATE records
 SET deleted_at = NOW()
-WHERE id = $1
-RETURNING id, name, value, item_id, created_at, updated_at, deleted_at
+FROM items
+WHERE records.item_id = items.id
+AND records.id = $1
+AND items.clerk_user_id = $2
+AND records.deleted_at IS NULL
+RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at
 `
 
-func (q *Queries) DeleteRecord(ctx context.Context, id int32) (Record, error) {
-	row := q.db.QueryRow(ctx, deleteRecord, id)
+type DeleteRecordParams struct {
+	ID          int32
+	ClerkUserID string
+}
+
+func (q *Queries) DeleteRecord(ctx context.Context, arg DeleteRecordParams) (Record, error) {
+	row := q.db.QueryRow(ctx, deleteRecord, arg.ID, arg.ClerkUserID)
 	var i Record
 	err := row.Scan(
 		&i.ID,
@@ -61,12 +70,21 @@ func (q *Queries) DeleteRecord(ctx context.Context, id int32) (Record, error) {
 const deleteRecords = `-- name: DeleteRecords :many
 UPDATE records
 SET deleted_at = NOW()
-WHERE item_id = $1
-RETURNING id, name, value, item_id, created_at, updated_at, deleted_at
+FROM items
+WHERE records.item_id = items.id
+AND records.item_id = $1
+AND items.clerk_user_id = $2
+AND records.deleted_at IS NULL
+RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at
 `
 
-func (q *Queries) DeleteRecords(ctx context.Context, itemID int32) ([]Record, error) {
-	rows, err := q.db.Query(ctx, deleteRecords, itemID)
+type DeleteRecordsParams struct {
+	ItemID      int32
+	ClerkUserID string
+}
+
+func (q *Queries) DeleteRecords(ctx context.Context, arg DeleteRecordsParams) ([]Record, error) {
+	rows, err := q.db.Query(ctx, deleteRecords, arg.ItemID, arg.ClerkUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -93,28 +111,20 @@ func (q *Queries) DeleteRecords(ctx context.Context, itemID int32) ([]Record, er
 	return items, nil
 }
 
-const getRecordUserID = `-- name: GetRecordUserID :one
-SELECT items.clerk_user_id
+const listRecordsByItemId = `-- name: ListRecordsByItemId :many
+SELECT records.id, records.name, records.value
 FROM records
 INNER JOIN items ON items.id = records.item_id
-WHERE records.id = $1
+WHERE records.item_id = $1
+AND items.clerk_user_id = $2
 AND records.deleted_at IS NULL
+ORDER BY records.name
 `
 
-func (q *Queries) GetRecordUserID(ctx context.Context, id int32) (string, error) {
-	row := q.db.QueryRow(ctx, getRecordUserID, id)
-	var clerk_user_id string
-	err := row.Scan(&clerk_user_id)
-	return clerk_user_id, err
+type ListRecordsByItemIdParams struct {
+	ItemID      int32
+	ClerkUserID string
 }
-
-const listRecordsByItemId = `-- name: ListRecordsByItemId :many
-SELECT id, name, value
-FROM records
-WHERE deleted_at IS NULL
-AND item_id = $1
-ORDER BY name
-`
 
 type ListRecordsByItemIdRow struct {
 	ID    int32
@@ -122,8 +132,8 @@ type ListRecordsByItemIdRow struct {
 	Value string
 }
 
-func (q *Queries) ListRecordsByItemId(ctx context.Context, itemID int32) ([]ListRecordsByItemIdRow, error) {
-	rows, err := q.db.Query(ctx, listRecordsByItemId, itemID)
+func (q *Queries) ListRecordsByItemId(ctx context.Context, arg ListRecordsByItemIdParams) ([]ListRecordsByItemIdRow, error) {
+	rows, err := q.db.Query(ctx, listRecordsByItemId, arg.ItemID, arg.ClerkUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -145,18 +155,29 @@ func (q *Queries) ListRecordsByItemId(ctx context.Context, itemID int32) ([]List
 const updateRecord = `-- name: UpdateRecord :one
 UPDATE records
 SET name = $1, value = $2
-WHERE id = $3
-RETURNING id, name, value, item_id, created_at, updated_at, deleted_at
+FROM items
+WHERE records.item_id = items.id
+AND records.id = $3
+AND items.clerk_user_id = $4
+AND records.deleted_at IS NULL
+AND items.deleted_at IS NULL
+RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at
 `
 
 type UpdateRecordParams struct {
-	Name  string
-	Value string
-	ID    int32
+	Name        string
+	Value       string
+	ID          int32
+	ClerkUserID string
 }
 
 func (q *Queries) UpdateRecord(ctx context.Context, arg UpdateRecordParams) (Record, error) {
-	row := q.db.QueryRow(ctx, updateRecord, arg.Name, arg.Value, arg.ID)
+	row := q.db.QueryRow(ctx, updateRecord,
+		arg.Name,
+		arg.Value,
+		arg.ID,
+		arg.ClerkUserID,
+	)
 	var i Record
 	err := row.Scan(
 		&i.ID,
