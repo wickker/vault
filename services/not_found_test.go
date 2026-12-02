@@ -30,6 +30,10 @@ func TestNoRowsReturns404(t *testing.T) {
 			r, err := v.DeleteCategory(ctx, openapi.DeleteCategoryRequestObject{CategoryId: 1})
 			return r.VisitDeleteCategoryResponse, err
 		}},
+		{"create item", func(v *VaultService, ctx context.Context) (visit, error) {
+			r, err := v.CreateItem(ctx, openapi.CreateItemRequestObject{Body: &openapi.CreateItemJSONRequestBody{Name: name, CategoryId: 1}})
+			return r.VisitCreateItemResponse, err
+		}},
 		{"update item", func(v *VaultService, ctx context.Context) (visit, error) {
 			r, err := v.UpdateItem(ctx, openapi.UpdateItemRequestObject{ItemId: 1, Body: &openapi.UpdateItemJSONRequestBody{Name: name, CategoryId: 1}})
 			return r.VisitUpdateItemResponse, err

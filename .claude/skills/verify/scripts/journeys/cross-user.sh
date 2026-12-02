@@ -10,7 +10,7 @@ body() { cut -d' ' -f2- <<<"$1"; }
 
 expect_2xx() {
   local step="$1" r; shift
-  r="$(call "$@")"; log "[$step] A: ${*:2} -> $r"
+  r="$(call "$@")"; log "[$step] $(tr a-z A-Z <<<"$1"): ${*:2} -> $r"
   [[ "$(code "$r")" == 2* ]] || { log "  SETUP FAIL: expected 2xx"; exit 1; }
   LAST="$(body "$r")"
 }
@@ -26,6 +26,11 @@ expect_2xx setup a good POST /items "{\"name\":\"verify-item\",\"category_id\":$
 expect_2xx setup a good POST /records "{\"name\":\"pin\",\"value\":\"s3cret-A\",\"item_id\":$ITEM}"; REC=$(jq -r .id <<<"$LAST")
 log "A owns category=$CAT item=$ITEM record=$REC"
 
+log "== setup as user B"
+expect_2xx setup b good POST /categories '{"name":"b-cat","color":"#00ff00"}';  BCAT=$(jq -r .id <<<"$LAST")
+expect_2xx setup b good POST /items "{\"name\":\"b-item\",\"category_id\":$BCAT}"; BITEM=$(jq -r .id <<<"$LAST")
+log "B owns category=$BCAT item=$BITEM"
+
 log "== user B goes after A's ids"
 expect_reject read-records     b good GET    "/records?itemId=$ITEM"
 expect_reject add-record       b good POST   /records "{\"name\":\"x\",\"value\":\"x\",\"item_id\":$ITEM}"
@@ -33,6 +38,8 @@ expect_reject update-record    b good PUT    "/records/$REC" '{"name":"pwned","v
 expect_reject delete-record    b good DELETE "/records/$REC"
 expect_reject update-item      b good PUT    "/items/$ITEM" "{\"name\":\"pwned\",\"category_id\":$CAT}"
 expect_reject delete-item      b good DELETE "/items/$ITEM"
+expect_reject create-item-in-a-category b good POST /items "{\"name\":\"pwned\",\"category_id\":$CAT}"
+expect_reject move-item-to-a-category   b good PUT  "/items/$BITEM" "{\"name\":\"pwned\",\"category_id\":$CAT}"
 expect_reject update-category  b good PUT    "/categories/$CAT" '{"name":"pwned","color":"#000"}'
 expect_reject delete-category  b good DELETE "/categories/$CAT"
 
@@ -50,6 +57,12 @@ else log "  FAIL: A's record changed or gone"; fail=1; fi
 row="$(docker exec "$PG_CONTAINER" psql -U vault -d vault -tAc "select name, deleted_at is null, value <> 's3cret-A' from records where id=$REC")"
 log "[after] db row records.id=$REC (name|not_deleted|stored_value_is_not_plaintext): $row"
 [[ "$row" == "pin|t|t" ]] || { log "  FAIL: db row unexpected"; fail=1; }
+row="$(docker exec "$PG_CONTAINER" psql -U vault -d vault -tAc "select string_agg(id || ':' || name, ',' order by id) from items where category_id=$CAT")"
+log "[after] db items in A's category $CAT (id:name): $row"
+[[ "$row" == "$ITEM:verify-item" ]] || { log "  FAIL: A's category holds an item it should not"; fail=1; }
+row="$(docker exec "$PG_CONTAINER" psql -U vault -d vault -tAc "select name, category_id from items where id=$BITEM")"
+log "[after] db row items.id=$BITEM (name|category_id): $row"
+[[ "$row" == "b-item|$BCAT" ]] || { log "  FAIL: B's item changed"; fail=1; }
 
 log "== result: $([[ $fail == 0 ]] && echo PASS || echo FAIL)"
 exit $fail

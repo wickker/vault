@@ -13,14 +13,18 @@ import (
 
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (name, clerk_user_id, category_id)
-VALUES ($1, $2, $3)
+SELECT $1::text, $2::text, categories.id
+FROM categories
+WHERE categories.id = $3
+AND categories.clerk_user_id = $2
+AND categories.deleted_at IS NULL
 RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id
 `
 
 type CreateItemParams struct {
 	Name        string
 	ClerkUserID string
-	CategoryID  pgtype.Int4
+	CategoryID  int32
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -195,9 +199,16 @@ const updateItem = `-- name: UpdateItem :one
 UPDATE items
 SET name = $1,
 category_id = $2
-WHERE id = $3
-AND clerk_user_id = $4
-AND deleted_at IS NULL
+WHERE items.id = $3
+AND items.clerk_user_id = $4
+AND items.deleted_at IS NULL
+AND EXISTS (
+SELECT 1
+FROM categories
+WHERE categories.id = $2
+AND categories.clerk_user_id = $4
+AND categories.deleted_at IS NULL
+)
 RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id
 `
 

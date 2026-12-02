@@ -64,13 +64,13 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 	item, err := v.queries.CreateItem(ctx, sqlc.CreateItemParams{
 		Name:        request.Body.Name,
 		ClerkUserID: user.ID,
-		CategoryID: pgtype.Int4{
-			Int32: request.Body.CategoryId,
-			Valid: true,
-		},
+		CategoryID:  request.Body.CategoryId,
 	})
 	if err != nil {
-		logger.Err(err).Msg("Unable to create item.")
+		logger.Err(err).Int32("category_id", request.Body.CategoryId).Msg("Unable to create item.")
+		if isNotFound(err) {
+			return openapi.CreateItem4XXJSONResponse{Body: notFound, StatusCode: 404}, nil
+		}
 		return openapi.CreateItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil

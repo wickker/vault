@@ -4,10 +4,10 @@ An item is one entry in the vault, such as "Gmail". It belongs to a category and
 
 ## Sub-features
 
-- `item-create`: Create an item with `name` and `category_id`.
+- `item-create`: Create an item with `name` and `category_id`. The category must be the caller's own and not deleted.
 - `item-list`: List items. `order_by` is required. `search_phrase` and `category_id` are optional.
 - `item-search`: `search_phrase` matches any part of the name and ignores case.
-- `item-update`: Change the name or the category.
+- `item-update`: Change the name or the category. The new category must be the caller's own and not deleted.
 - `item-delete`: Soft-delete the item and all of its records in one transaction.
 
 ## How to get to it (user POV)
@@ -33,5 +33,6 @@ Steps:
 ## Gotchas
 
 - `order_by` is required. A call without it gets 400 from the OpenAPI validation. That is not a bug in the handler.
+- A `category_id` that is deleted, does not exist, or belongs to another user gets `404 {"message":"not found"}` on create and update. The insert and the update select the category in SQL, so no row means 404.
 - `utils.Number.ToPgInt4` treats a `category_id` of 0 as no category.
 - Search runs `ILIKE '%phrase%'` on plaintext names in SQL. When names become encrypted, search moves to the frontend. Update this file then.
