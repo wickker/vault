@@ -55,7 +55,7 @@ The vault verify instance uses fixed port 9000 and the container name `vault-ver
 
 - [ ] Turn on 2FA for the Railway, Neon, Clerk dashboard, and GitHub accounts.
 - [ ] In the Clerk dashboard, allow users to add MFA, and turn it on for your own account.
-- [ ] After PR 3, create a Neon role with only `SELECT`, `INSERT`, and `UPDATE` on the app tables, and point the Railway `DATABASE_URL` at it. PR 3's description gives the SQL.
+- [x] Neon role `vault_app` with only `SELECT`, `INSERT`, and `UPDATE` on the app tables, plus `USAGE` on their sequences. Default privileges give it the same on new tables owned by `neondb_owner`. Railway's `DATABASE_URL` uses it. Done 2026-12-02. Two rules follow from it: apply migrations as `neondb_owner`, and keep every delete soft, because the app role has no `DELETE`.
 
 ## Phase 1: backend hardening
 
@@ -89,7 +89,6 @@ The vault verify instance uses fixed port 9000 and the container name `vault-ver
 - [ ] Unit: `go build ./...`. A table test checks that the mapping turns `pgx.ErrNoRows` into a 404.
 - [ ] Live: change `expect_reject` in `cross-user.sh` to require 404, then run it in a worktree. Pass when it exits with 0. Then drive the create, update, and delete steps in the Categories, Items, and Records feature files as user A. Pass when each step gets its documented status.
 - [ ] Perf: n/a. Each request runs the same number of queries or one fewer.
-- [ ] Description: include the SQL for the least-privilege Neon role from the owner tasks.
 
 ### PR 4: `refactor(services): one error response helper with generic messages`
 
