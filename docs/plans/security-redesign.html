@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vault Security Redesign</title><style>
+:root{--bg:#FAF9F5;--surface:#FFFFFF;--ink:#1F1E1D;--muted:#6B6A65;--line:#E3DFD5;--accent:#D97757;--accent-soft:#F6E3DA;
+--safe:#3F7D58;--safe-soft:#E4F0E7;--danger:#B3412E;--danger-soft:#F7E1DC;--warn:#9A6A12;--warn-soft:#F7EBD3;--key:#5B5BD6;--key-soft:#E8E8FA}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1040px;margin:0 auto;padding:40px 16px 80px}
+h1{font:600 34px/1.2 ui-serif,Georgia,serif;margin:0 0 8px}
+h2{font:600 24px/1.3 ui-serif,Georgia,serif;margin:56px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:16px;margin:0 0 10px}
+p{max-width:72ch}.muted{color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 8px}
+nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--surface);padding:4px 12px;border-radius:999px;font-size:14px}
+nav a:hover{border-color:var(--accent)}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:#F0EDE5;padding:1px 5px;border-radius:4px}
+.stepper{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 16px 8px;margin:20px 0}
+.ftitle{font-weight:600;margin-bottom:8px}
+svg{width:100%;height:auto;display:block}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px}
+.controls button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 14px;cursor:pointer}
+.controls button:hover{border-color:var(--accent)}.controls .all{margin-left:auto}
+.count{font-size:14px;color:var(--muted);min-width:56px;text-align:center}
+.cap{min-height:3.2em;margin:8px 0;max-width:none}
+.zone rect{fill:#F4F1EA;stroke:var(--line);stroke-dasharray:5 5}.zone text{font-size:13px;fill:var(--muted);font-weight:600}
+.node rect{fill:var(--surface);stroke:#B9B3A6;stroke-width:1.5}
+.node .t{font-size:15px;font-weight:600;fill:var(--ink)}.node .s{font-size:12px;fill:var(--muted)}
+.node.danger rect{fill:var(--danger-soft);stroke:var(--danger)}.node.safe rect{fill:var(--safe-soft);stroke:var(--safe)}
+.node.key rect{fill:var(--key-soft);stroke:var(--key)}.node.secret rect{fill:var(--warn-soft);stroke:var(--warn)}
+.arrow line{stroke:#8C8678;stroke-width:1.6}.ahp{fill:#8C8678}
+.arrow.danger line{stroke:var(--danger)}.arrow.safe line{stroke:var(--safe)}.arrow.key line{stroke:var(--key)}.arrow.warn line{stroke:var(--warn)}
+.al{font-size:12px;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px}
+.note text{font-size:12.5px;fill:var(--muted)}.note.danger text{fill:var(--danger)}.note.safe text{fill:var(--safe)}.note.warn text{fill:var(--warn)}
+.outline rect{fill:none;stroke:var(--safe);stroke-width:2;stroke-dasharray:8 6}.outline text{font-size:13px;fill:var(--safe);font-weight:600}
+.lane rect{fill:var(--bg);stroke:var(--line)}.lane text{font-size:14px;font-weight:600}.lane line{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4}
+.self rect{fill:var(--bg);stroke:#B9B3A6}.self text{font-size:12.5px}
+.self.key rect{fill:var(--key-soft);stroke:var(--key)}.self.warn rect{fill:var(--warn-soft);stroke:var(--warn)}
+.el.hidden{display:none}
+.el.new rect{stroke:var(--accent)!important;stroke-width:2.5}.el.new line{stroke:var(--accent)!important;stroke-width:2.4}
+.el.new .ahp{fill:var(--accent)}.el.new text.al,.el.new.note text{font-weight:700}
+table{border-collapse:collapse;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+thead th{background:#F0EDE5;font-size:13px}
+tr.better td:last-child{background:var(--safe-soft)}tr.worse td:last-child{background:var(--danger-soft)}tr.same td:last-child{background:var(--warn-soft)}
+.phase{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.phase ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.chip{border-radius:10px;padding:6px 10px;font-size:14px;border:1px solid}
+.chip.vault{background:#EEF3FB;border-color:#9DB4DA}.chip.frontend{background:#F4ECF7;border-color:#C3A3D2}.chip.both{background:var(--warn-soft);border-color:#D9B66E}
+.gate{font-size:11px;background:var(--accent);color:#fff;border-radius:999px;padding:1px 7px;margin-left:4px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin:8px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid}
+.callout{background:var(--accent-soft);border-left:4px solid var(--accent);padding:12px 16px;border-radius:8px;margin:16px 0}
+.research table{margin:12px 0}
+@media (max-width:640px){h1{font-size:27px}.controls .all{margin-left:0}}
+</style></head>
+<body><main>
+<h1>Vault security redesign</h1>
+<p class="muted">How the new design works, one piece at a time. The step-by-step plan is in <code>docs/plans/security-redesign.md</code>. Use Next under each diagram to add one piece at a time.</p>
+<nav><a href="#today">Today</a><a href="#new">New design</a><a href="#flows">Flows</a><a href="#threats">Who can read what</a><a href="#decisions">Two decisions</a><a href="#prs">PR map</a><a href="#words">Words</a></nav>
+
+<h2 id="today">Today</h2>
+<p>Vault already encrypts record values. The problem is where the key lives.</p>
+
+<figure class="stepper" id="f-today" data-captions='[&quot;The browser sends the plaintext secret. The API encrypts it with one shared key from ENCRYPTION_KEY and stores the ciphertext. On every read it decrypts again. So the API, Railway, and anyone who gets the database plus that one env var can read every user&#x27;s secrets.&quot;]'>
+  <figcaption class="ftitle">Today: the server can read every secret</figcaption>
+  <svg viewBox="0 0 980 320" role="img" aria-label="Today: the server can read every secret"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker></defs><g class="zone"><rect x="20" y="40" width="300" height="260" rx="14"/><text x="34" y="62">Your device</text></g>
+<g class="zone"><rect x="350" y="40" width="280" height="260" rx="14"/><text x="364" y="62">Railway</text></g>
+<g class="zone"><rect x="660" y="40" width="300" height="260" rx="14"/><text x="674" y="62">Neon</text></g>
+<g class="el node" data-step="1">
+<rect x="60" y="130" width="220" height="80" rx="10"/>
+<text class="t" x="170.0" y="162.0" text-anchor="middle">Vault web app</text>
+<text class="s" x="170.0" y="182.0" text-anchor="middle">React PWA</text>
+</g>
+<g class="el node danger" data-step="1">
+<rect x="390" y="130" width="200" height="80" rx="10"/>
+<text class="t" x="490.0" y="162.0" text-anchor="middle">Vault API</text>
+<text class="s" x="490.0" y="182.0" text-anchor="middle">Go, holds ENCRYPTION_KEY</text>
+</g>
+<g class="el node" data-step="1">
+<rect x="700" y="130" width="220" height="80" rx="10"/>
+<text class="t" x="810.0" y="162.0" text-anchor="middle">Postgres</text>
+<text class="s" x="810.0" y="182.0" text-anchor="middle">records.value: ciphertext</text>
+</g>
+<g class="el arrow danger" data-step="1"><line x1="280" y1="160" x2="390" y2="160" marker-end="url(#ah)"/><text class="al" x="335.0" y="154.0" text-anchor="middle">password: hunter2</text></g>
+<g class="el arrow " data-step="1"><line x1="590" y1="160" x2="700" y2="160" marker-end="url(#ah)"/><text class="al" x="645.0" y="154.0" text-anchor="middle">AES-CBC ciphertext</text></g>
+<g class="el note danger" data-step="1"><text x="490" y="245" text-anchor="middle">Decrypts every user&#x27;s records with one key</text></g>
+<g class="el note danger" data-step="1"><text x="490" y="263" text-anchor="middle">Anyone with the DB + this key reads everything</text></g></svg>
+  <div class="controls">
+    <button class="prev" type="button">Back</button>
+    <span class="count"></span>
+    <button class="next" type="button">Next</button>
+    <button class="all" type="button">Show all</button>
+  </div>
+  <p class="cap"></p>
+</figure>
+
+<h2 id="new">The new design</h2>
+<p>The idea in one line: the browser does all the encryption, so the server stores data it cannot read. Clerk still decides who you are. A separate master password decides whether your vault opens.</p>
+<div class="legend"><span><i style="background:var(--key-soft);border-color:var(--key)"></i>key material</span><span><i style="background:var(--warn-soft);border-color:var(--warn)"></i>something only you know</span><span><i style="background:var(--safe-soft);border-color:var(--safe)"></i>safe to store on the server</span><span><i style="background:var(--danger-soft);border-color:var(--danger)"></i>risk</span></div>
+
+<figure class="stepper" id="f-arch" data-captions='[&quot;Start with identity. You sign in with Clerk. Clerk gives the browser a short-lived session token with your user id (sub) and the site it was issued to (azp). The API checks that token on every call. This proves who you are. It unlocks nothing.&quot;, &quot;Add the vault key: 256 random bits that the browser creates once per user. The browser encrypts every name and value with it (AES-GCM) before sending. The API and Postgres only ever see ciphertext, so they store data they cannot read.&quot;, &quot;The vault key must survive a reload, but the server must not see it. So the browser stretches your master password with Argon2id (slow on purpose, so guessing is expensive) into a password key. That key wraps (encrypts) the vault key, and the wrapped copy goes to the server. The server holds a locked box and no key.&quot;, &quot;If you forget the master password, copy 1 is useless. So at setup the browser also wraps the same vault key with a random recovery key that you save offline. That is copy 2. Recovery unwraps copy 2 and rewraps copy 1 with a new password. No record is re-encrypted.&quot;, &quot;Everything inside the green line stays on your device: the master password, the recovery key, and the unwrapped vault key. Locking wipes the vault key from memory. Unlocking fetches copy 1 and unwraps it again with your password.&quot;]'>
+  <figcaption class="ftitle">The new architecture, one piece at a time</figcaption>
+  <svg viewBox="0 0 980 640" role="img" aria-label="The new architecture, one piece at a time"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker></defs><g class="zone"><rect x="20" y="40" width="440" height="580" rx="14"/><text x="34" y="62">Your device</text></g>
+<g class="zone"><rect x="490" y="40" width="220" height="580" rx="14"/><text x="504" y="62">Railway + Clerk</text></g>
+<g class="zone"><rect x="740" y="40" width="220" height="580" rx="14"/><text x="754" y="62">Neon</text></g>
+<g class="el node" data-step="1">
+<rect x="40" y="76" width="395" height="60" rx="10"/>
+<text class="t" x="237.5" y="98.0" text-anchor="middle">Vault web app</text>
+<text class="s" x="237.5" y="118.0" text-anchor="middle">React PWA</text>
+</g>
+<g class="el node" data-step="1">
+<rect x="510" y="76" width="180" height="64" rx="10"/>
+<text class="t" x="600.0" y="100.0" text-anchor="middle">Clerk</text>
+<text class="s" x="600.0" y="120.0" text-anchor="middle">who you are</text>
+</g>
+<g class="el node" data-step="1">
+<rect x="510" y="340" width="180" height="80" rx="10"/>
+<text class="t" x="600.0" y="372.0" text-anchor="middle">Vault API</text>
+<text class="s" x="600.0" y="392.0" text-anchor="middle">Go</text>
+</g>
+<g class="el node" data-step="1">
+<rect x="760" y="340" width="180" height="80" rx="10"/>
+<text class="t" x="850.0" y="385.0" text-anchor="middle">Postgres</text>
+</g>
+<g class="el arrow " data-step="1"><line x1="435" y1="96" x2="510" y2="96" marker-end="url(#ah)"/><text class="al" x="472.5" y="90" text-anchor="middle">1. sign in</text></g>
+<g class="el arrow " data-step="1"><line x1="510" y1="122" x2="435" y2="122" marker-end="url(#ah)"/><text class="al" x="472.5" y="138" text-anchor="middle">2. token</text></g>
+<g class="el arrow " data-step="1"><line x1="420" y1="136" x2="560" y2="340" marker-end="url(#ah)"/><text class="al" x="520" y="250" text-anchor="start">3. token on every call</text></g>
+<g class="el arrow " data-step="1"><line x1="690" y1="380" x2="760" y2="380" marker-end="url(#ah)"/></g>
+<g class="el node key" data-step="2">
+<rect x="255" y="340" width="180" height="80" rx="10"/>
+<text class="t" x="345.0" y="372.0" text-anchor="middle">Vault key</text>
+<text class="s" x="345.0" y="392.0" text-anchor="middle">256 random bits</text>
+<text class="s" x="345.0" y="407.0" text-anchor="middle">in memory only</text>
+</g>
+<g class="el arrow safe" data-step="2"><line x1="435" y1="366" x2="510" y2="366" marker-end="url(#ah)"/><text class="al" x="473" y="358" text-anchor="middle">ciphertext</text></g>
+<g class="el arrow safe" data-step="2"><line x1="510" y1="396" x2="435" y2="396" marker-end="url(#ah)"/></g>
+<g class="el note safe" data-step="2"><text x="600" y="445" text-anchor="middle">stores it, can&#x27;t read it</text></g>
+<g class="el node safe" data-step="2">
+<rect x="760" y="440" width="180" height="64" rx="10"/>
+<text class="t" x="850.0" y="464.0" text-anchor="middle">records, items,</text>
+<text class="s" x="850.0" y="484.0" text-anchor="middle">categories: ciphertext</text>
+</g>
+<g class="el node secret" data-step="3">
+<rect x="40" y="200" width="190" height="64" rx="10"/>
+<text class="t" x="135.0" y="224.0" text-anchor="middle">Master password</text>
+<text class="s" x="135.0" y="244.0" text-anchor="middle">you type it</text>
+</g>
+<g class="el node" data-step="3">
+<rect x="255" y="200" width="180" height="64" rx="10"/>
+<text class="t" x="345.0" y="224.0" text-anchor="middle">Argon2id</text>
+<text class="s" x="345.0" y="244.0" text-anchor="middle">password + salt, slow</text>
+</g>
+<g class="el arrow " data-step="3"><line x1="230" y1="232" x2="255" y2="232" marker-end="url(#ah)"/></g>
+<g class="el arrow " data-step="3"><line x1="345" y1="264" x2="345" y2="340" marker-end="url(#ah)"/><text class="al" x="352" y="306" text-anchor="start">password key wraps</text></g>
+<g class="el node safe" data-step="3">
+<rect x="760" y="524" width="180" height="72" rx="10"/>
+<text class="t" x="850.0" y="552.0" text-anchor="middle">user_keys</text>
+<text class="s" x="850.0" y="572.0" text-anchor="middle">copy 1: wrapped by</text>
+<text class="s" x="850.0" y="587.0" text-anchor="middle">password key</text>
+</g>
+<g class="el node secret" data-step="4">
+<rect x="40" y="470" width="190" height="64" rx="10"/>
+<text class="t" x="135.0" y="494.0" text-anchor="middle">Recovery key</text>
+<text class="s" x="135.0" y="514.0" text-anchor="middle">printed at setup</text>
+</g>
+<g class="el arrow " data-step="4"><line x1="230" y1="490" x2="300" y2="420" marker-end="url(#ah)"/><text class="al" x="272" y="478" text-anchor="start">wraps copy 2</text></g>
+<g class="el note safe" data-step="4"><text x="850" y="612" text-anchor="middle">copy 2: wrapped by recovery key</text></g>
+<g class="el outline safe" data-step="5"><rect x="30" y="182" width="420" height="380" rx="16"/><text x="438" y="552" text-anchor="end">never leaves your device</text></g>
+<g class="el note warn" data-step="5"><text x="345" y="445" text-anchor="middle">wiped on lock, reload, sign-out</text></g></svg>
+  <div class="controls">
+    <button class="prev" type="button">Back</button>
+    <span class="count"></span>
+    <button class="next" type="button">Next</button>
+    <button class="all" type="button">Show all</button>
+  </div>
+  <p class="cap"></p>
+</figure>
+
+<h2 id="flows">The four flows</h2>
+<p>Each flow below steps through one message at a time across four lanes: you, the browser, the API and Postgres.</p>
+
+<figure class="stepper" id="f-setup" data-captions='[&quot;You pick a master password. A strength meter refuses weak ones, because a leaked database lets an attacker guess offline.&quot;, &quot;The browser generates the random vault key and a random salt. Nothing has left the device yet.&quot;, &quot;Argon2id turns the password into a password key. It uses lots of memory on purpose, so each guess costs an attacker real hardware.&quot;, &quot;The vault key is encrypted twice: once with the password key, once with a new random recovery key.&quot;, &quot;You see the recovery key once. Setup does not finish until you type it back, so you can&#x27;t skip saving it.&quot;, &quot;Only the two wrapped copies, the salt and the Argon2id settings go to the server.&quot;, &quot;The server stores them as-is. It has no way to unwrap them.&quot;]'>
+  <figcaption class="ftitle">Setup: first time after sign-up (PR 10)</figcaption>
+  <svg viewBox="0 0 980 506" role="img" aria-label="Setup: first time after sign-up (PR 10)"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker></defs><g class="lane"><rect x="40" y="12" width="140" height="34" rx="8"/><text x="110" y="34" text-anchor="middle">You</text><line x1="110" y1="46" x2="110" y2="496"/></g>
+<g class="lane"><rect x="290" y="12" width="140" height="34" rx="8"/><text x="360" y="34" text-anchor="middle">Browser</text><line x1="360" y1="46" x2="360" y2="496"/></g>
+<g class="lane"><rect x="540" y="12" width="140" height="34" rx="8"/><text x="610" y="34" text-anchor="middle">Vault API</text><line x1="610" y1="46" x2="610" y2="496"/></g>
+<g class="lane"><rect x="790" y="12" width="140" height="34" rx="8"/><text x="860" y="34" text-anchor="middle">Postgres</text><line x1="860" y1="46" x2="860" y2="496"/></g>
+<g class="el arrow " data-step="1"><line x1="116" y1="90" x2="354" y2="90" marker-end="url(#ah)"/><text class="al" x="235.0" y="83" text-anchor="middle">choose a master password</text></g>
+<g class="el self key" data-step="2"><rect x="250" y="132" width="220" height="30" rx="8"/><text x="360" y="152" text-anchor="middle">make vault key + salt</text></g>
+<g class="el self " data-step="3"><rect x="250" y="190" width="220" height="30" rx="8"/><text x="360" y="210" text-anchor="middle">Argon2id(password, salt)</text></g>
+<g class="el self key" data-step="4"><rect x="250" y="248" width="220" height="30" rx="8"/><text x="360" y="268" text-anchor="middle">wrap vault key twice</text></g>
+<g class="el arrow warn" data-step="5"><line x1="354" y1="322" x2="116" y2="322" marker-end="url(#ah)"/><text class="al" x="235.0" y="315" text-anchor="middle">show recovery key, type it back</text></g>
+<g class="el arrow safe" data-step="6"><line x1="366" y1="380" x2="604" y2="380" marker-end="url(#ah)"/><text class="al" x="485.0" y="373" text-anchor="middle">POST /keys: 2 wrapped copies</text></g>
+<g class="el arrow safe" data-step="7"><line x1="616" y1="438" x2="854" y2="438" marker-end="url(#ah)"/><text class="al" x="735.0" y="431" text-anchor="middle">INSERT user_keys</text></g></svg>
+  <div class="controls">
+    <button class="prev" type="button">Back</button>
+    <span class="count"></span>
+    <button class="next" type="button">Next</button>
+    <button class="all" type="button">Show all</button>
+  </div>
+  <p class="cap"></p>
+</figure>
+
+<figure class="stepper" id="f-unlock" data-captions='[&quot;First, Clerk proves who you are. Your vault is still locked.&quot;, &quot;The browser asks for your key bundle.&quot;, &quot;The API only returns your own row, scoped by your Clerk user id.&quot;, &quot;Back comes the locked box: wrapped copy 1, the salt, and the Argon2id settings.&quot;, &quot;You type the master password. It never goes over the network.&quot;, &quot;The browser re-derives the password key and unwraps the vault key. A wrong password makes the unwrap fail, because AES-GCM checks integrity.&quot;, &quot;The vault key now lives in JavaScript memory until the vault locks.&quot;]'>
+  <figcaption class="ftitle">Unlock: every new session (PR 11)</figcaption>
+  <svg viewBox="0 0 980 506" role="img" aria-label="Unlock: every new session (PR 11)"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker></defs><g class="lane"><rect x="40" y="12" width="140" height="34" rx="8"/><text x="110" y="34" text-anchor="middle">You</text><line x1="110" y1="46" x2="110" y2="496"/></g>
+<g class="lane"><rect x="290" y="12" width="140" height="34" rx="8"/><text x="360" y="34" text-anchor="middle">Browser</text><line x1="360" y1="46" x2="360" y2="496"/></g>
+<g class="lane"><rect x="540" y="12" width="140" height="34" rx="8"/><text x="610" y="34" text-anchor="middle">Vault API</text><line x1="610" y1="46" x2="610" y2="496"/></g>
+<g class="lane"><rect x="790" y="12" width="140" height="34" rx="8"/><text x="860" y="34" text-anchor="middle">Postgres</text><line x1="860" y1="46" x2="860" y2="496"/></g>
+<g class="el arrow " data-step="1"><line x1="116" y1="90" x2="354" y2="90" marker-end="url(#ah)"/><text class="al" x="235.0" y="83" text-anchor="middle">sign in with Clerk</text></g>
+<g class="el arrow " data-step="2"><line x1="366" y1="148" x2="604" y2="148" marker-end="url(#ah)"/><text class="al" x="485.0" y="141" text-anchor="middle">GET /keys</text></g>
+<g class="el arrow " data-step="3"><line x1="616" y1="206" x2="854" y2="206" marker-end="url(#ah)"/><text class="al" x="735.0" y="199" text-anchor="middle">SELECT user_keys</text></g>
+<g class="el arrow safe" data-step="4"><line x1="604" y1="264" x2="366" y2="264" marker-end="url(#ah)"/><text class="al" x="485.0" y="257" text-anchor="middle">wrapped copy 1 + salt</text></g>
+<g class="el arrow key" data-step="5"><line x1="116" y1="322" x2="354" y2="322" marker-end="url(#ah)"/><text class="al" x="235.0" y="315" text-anchor="middle">type master password</text></g>
+<g class="el self key" data-step="6"><rect x="250" y="364" width="220" height="30" rx="8"/><text x="360" y="384" text-anchor="middle">Argon2id, then unwrap</text></g>
+<g class="el self warn" data-step="7"><rect x="250" y="422" width="220" height="30" rx="8"/><text x="360" y="442" text-anchor="middle">vault key in memory</text></g></svg>
+  <div class="controls">
+    <button class="prev" type="button">Back</button>
+    <span class="count"></span>
+    <button class="next" type="button">Next</button>
+    <button class="all" type="button">Show all</button>
+  </div>
+  <p class="cap"></p>
+</figure>
+
+<figure class="stepper" id="f-save" data-captions='[&quot;You type a secret.&quot;, &quot;The browser encrypts it with the vault key and a fresh random nonce. Extra data binds it to your user, the table, the row id and the field, so the server can&#x27;t swap ciphertexts between rows.&quot;, &quot;The request carries ciphertext with enc_version 2. No plaintext crosses.&quot;, &quot;The API stores the bytes exactly as sent. It never calls Encrypt or Decrypt for version 2 rows.&quot;, &quot;Reading is the reverse: ciphertext comes back.&quot;, &quot;The browser decrypts with the in-memory vault key and shows the value. Search and sort happen here too, because the server can&#x27;t read names.&quot;]'>
+  <figcaption class="ftitle">Save and read a record (PR 12)</figcaption>
+  <svg viewBox="0 0 980 448" role="img" aria-label="Save and read a record (PR 12)"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker></defs><g class="lane"><rect x="40" y="12" width="140" height="34" rx="8"/><text x="110" y="34" text-anchor="middle">You</text><line x1="110" y1="46" x2="110" y2="438"/></g>
+<g class="lane"><rect x="290" y="12" width="140" height="34" rx="8"/><text x="360" y="34" text-anchor="middle">Browser</text><line x1="360" y1="46" x2="360" y2="438"/></g>
+<g class="lane"><rect x="540" y="12" width="140" height="34" rx="8"/><text x="610" y="34" text-anchor="middle">Vault API</text><line x1="610" y1="46" x2="610" y2="438"/></g>
+<g class="lane"><rect x="790" y="12" width="140" height="34" rx="8"/><text x="860" y="34" text-anchor="middle">Postgres</text><line x1="860" y1="46" x2="860" y2="438"/></g>
+<g class="el arrow " data-step="1"><line x1="116" y1="90" x2="354" y2="90" marker-end="url(#ah)"/><text class="al" x="235.0" y="83" text-anchor="middle">type the value: hunter2</text></g>
+<g class="el self key" data-step="2"><rect x="250" y="132" width="220" height="30" rx="8"/><text x="360" y="152" text-anchor="middle">AES-GCM encrypt</text></g>
+<g class="el arrow safe" data-step="3"><line x1="366" y1="206" x2="604" y2="206" marker-end="url(#ah)"/><text class="al" x="485.0" y="199" text-anchor="middle">PUT /records/42 (ciphertext)</text></g>
+<g class="el arrow safe" data-step="4"><line x1="616" y1="264" x2="854" y2="264" marker-end="url(#ah)"/><text class="al" x="735.0" y="257" text-anchor="middle">UPDATE, stored as sent</text></g>
+<g class="el arrow safe" data-step="5"><line x1="854" y1="322" x2="366" y2="322" marker-end="url(#ah)"/><text class="al" x="610.0" y="315" text-anchor="middle">read: ciphertext back</text></g>
+<g class="el arrow " data-step="6"><line x1="354" y1="380" x2="116" y2="380" marker-end="url(#ah)"/><text class="al" x="235.0" y="373" text-anchor="middle">decrypt, show hunter2</text></g></svg>
+  <div class="controls">
+    <button class="prev" type="button">Back</button>
+    <span class="count"></span>
+    <button class="next" type="button">Next</button>
+    <button class="all" type="button">Show all</button>
+  </div>
+  <p class="cap"></p>
+</figure>
+
+<figure class="stepper" id="f-recover" data-captions='[&quot;You choose Forgot master password and type the recovery key you saved.&quot;, &quot;The browser fetches your bundle again.&quot;, &quot;This time it uses copy 2, the one wrapped by the recovery key.&quot;, &quot;The recovery key unwraps the same vault key.&quot;, &quot;You pick a new master password.&quot;, &quot;The browser wraps the vault key with the new password key and replaces copy 1. Every record stays as it is, because the vault key did not change.&quot;]'>
+  <figcaption class="ftitle">Recover a forgotten master password (PR 15)</figcaption>
+  <svg viewBox="0 0 980 448" role="img" aria-label="Recover a forgotten master password (PR 15)"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahp"/></marker></defs><g class="lane"><rect x="40" y="12" width="140" height="34" rx="8"/><text x="110" y="34" text-anchor="middle">You</text><line x1="110" y1="46" x2="110" y2="438"/></g>
+<g class="lane"><rect x="290" y="12" width="140" height="34" rx="8"/><text x="360" y="34" text-anchor="middle">Browser</text><line x1="360" y1="46" x2="360" y2="438"/></g>
+<g class="lane"><rect x="540" y="12" width="140" height="34" rx="8"/><text x="610" y="34" text-anchor="middle">Vault API</text><line x1="610" y1="46" x2="610" y2="438"/></g>
+<g class="lane"><rect x="790" y="12" width="140" height="34" rx="8"/><text x="860" y="34" text-anchor="middle">Postgres</text><line x1="860" y1="46" x2="860" y2="438"/></g>
+<g class="el arrow " data-step="1"><line x1="116" y1="90" x2="354" y2="90" marker-end="url(#ah)"/><text class="al" x="235.0" y="83" text-anchor="middle">forgot password: enter recovery key</text></g>
+<g class="el arrow " data-step="2"><line x1="366" y1="148" x2="604" y2="148" marker-end="url(#ah)"/><text class="al" x="485.0" y="141" text-anchor="middle">GET /keys</text></g>
+<g class="el arrow safe" data-step="3"><line x1="604" y1="206" x2="366" y2="206" marker-end="url(#ah)"/><text class="al" x="485.0" y="199" text-anchor="middle">wrapped copy 2</text></g>
+<g class="el self key" data-step="4"><rect x="250" y="248" width="220" height="30" rx="8"/><text x="360" y="268" text-anchor="middle">unwrap with recovery key</text></g>
+<g class="el arrow " data-step="5"><line x1="116" y1="322" x2="354" y2="322" marker-end="url(#ah)"/><text class="al" x="235.0" y="315" text-anchor="middle">choose a new master password</text></g>
+<g class="el arrow safe" data-step="6"><line x1="366" y1="380" x2="604" y2="380" marker-end="url(#ah)"/><text class="al" x="485.0" y="373" text-anchor="middle">PUT /keys/password: new copy 1</text></g></svg>
+  <div class="controls">
+    <button class="prev" type="button">Back</button>
+    <span class="count"></span>
+    <button class="next" type="button">Next</button>
+    <button class="all" type="button">Show all</button>
+  </div>
+  <p class="cap"></p>
+</figure>
+
+<h2 id="threats">Who can read what</h2>
+<table><thead><tr><th>If this happens</th><th>Today</th><th>After the redesign</th></tr></thead><tbody><tr class="better"><th scope="row">Someone steals a database dump</th><td>Reads nothing alone, but with ENCRYPTION_KEY reads every secret</td><td>Gets ciphertext and wrapped keys. Must guess each master password offline against Argon2id</td></tr>
+<tr class="better"><th scope="row">Someone gets Railway env vars or the API host</th><td>Reads every secret</td><td>Gets nothing readable. The server never holds a key</td></tr>
+<tr class="better"><th scope="row">Someone takes over your Clerk login</th><td>Reads every secret through the API</td><td>Sees ciphertext only. Can soft-delete items. With PR 17, can&#x27;t overwrite your keys</td></tr>
+<tr class="better"><th scope="row">A bug or log line on the server</th><td>Can leak plaintext values (the [Request: %+v] line)</td><td>Has no plaintext to leak</td></tr>
+<tr class="better"><th scope="row">Someone steals your laptop while the vault is locked</th><td>Has your Clerk session, so reads everything</td><td>Needs your master password</td></tr>
+<tr class="same"><th scope="row">Someone serves modified JavaScript to your browser</th><td>Reads everything</td><td>Can still capture the master password at unlock. Not covered by this plan</td></tr>
+<tr class="same"><th scope="row">You forget your master password</th><td>No impact</td><td>Use the recovery key</td></tr>
+<tr class="worse"><th scope="row">You lose both the password and the recovery key</th><td>No impact</td><td>Data is gone. That is the cost of a server that can&#x27;t read it</td></tr></tbody></table>
+
+<h2 id="decisions">Two decisions: auto-lock and the verifier gate</h2>
+<div class="research"><p>Both choices were checked against Bitwarden, 1Password, Proton Pass, Dashlane and Keeper. The sources were their help docs and, where the docs say nothing, their open-source client and server code. Researched 2 December 2026.</p>
+
+<h3>Auto-lock: 15 minutes is the web norm</h3>
+<p>A lock wipes the vault key from memory and keeps you signed in. Unlocking needs the master password again.</p>
+<table><thead><tr><th>Product, web client</th><th>Default</th><th>Notes</th></tr></thead><tbody>
+<tr><th scope="row">Bitwarden web vault</th><td>15 min</td><td>Confirmed in its code. A page reload locks too. Counts time since you last used the app.</td></tr>
+<tr><th scope="row">Proton Pass web</th><td>10 min, once you turn a lock on</td><td>Confirmed in its code. Options 1 to 60 min. Three wrong PINs force a full sign-in.</td></tr>
+<tr><th scope="row">1Password.com</th><td>About 10 min</td><td>From user reports only. The docs don't give a number.</td></tr>
+<tr><th scope="row">Dashlane web</th><td>No idle lock</td><td>You lock by hand. Its phone apps default to 15 min (Android) and about 5 min (iPhone).</td></tr>
+<tr><th scope="row">Keeper</th><td>Not public</td><td>Logs out rather than locks. Admins set the timer.</td></tr>
+</tbody></table>
+<div class="callout"><b>Verdict.</b> PR 11's 15 minutes, plus lock on reload and sign-out, is the same as Bitwarden's web vault. The desktop apps stay open longer because they can see the computer sleep or lock and offer Touch ID. A web page can't do either, so don't copy their numbers. A PIN unlock and a user-chosen timeout are possible later additions, not part of this plan.</div>
+
+<h3>Master-password check: the vendors gate key changes, not item deletes</h3>
+<p>The question behind PR 17: if someone steals your Clerk session, what can they still break? They can't read anything. Without a check, they could delete items or overwrite your wrapped keys so your password stops working.</p>
+<table><thead><tr><th>Product</th><th>How the server knows you have the password</th><th>What asks for it again</th><th>Single item delete?</th></tr></thead><tbody>
+<tr><th scope="row">Bitwarden</th><td>A hash derived from the master key, checked on the server</td><td>Change password, rotate key, delete account, purge vault, 2FA changes. Export checks in the browser.</td><td>No. Items go to the trash.</td></tr>
+<tr><th scope="row">Proton Pass</th><td>SRP: proves the password without sending it</td><td>Password changes, account deletion, export</td><td>No</td></tr>
+<tr><th scope="row">1Password</th><td>SRP plus a 128-bit Secret Key</td><td>Export. Others not documented.</td><td>No</td></tr>
+<tr><th scope="row">Keeper</th><td>A hash derived from the password</td><td>Edit, share, delete, but only if a business admin turns it on</td><td>Only with that policy</td></tr>
+<tr><th scope="row">Dashlane</th><td>It doesn't. Each device gets its own key instead.</td><td>Export and opt-in item protection, checked in the app</td><td>No</td></tr>
+</tbody></table>
+<div class="callout"><b>Verdict.</b> Server-checked proof for key and account changes is standard, so PR 17 stays in the plan, scoped down (decided 2 December 2026). Gate <code>PUT /keys/password</code> only. Derive one verifier from the password and one from the recovery key, so recovery still works when the password is forgotten. Rate-limit wrong guesses. Leave item and category deletes as they are: they're already soft deletes, and no vendor gates them by default. Export happens in the browser, so a server check can't stop it. All five keep the server's check value separate from the key that decrypts the vault, and PR 17 does the same with HKDF.</div>
+<p class="muted">Main sources: bitwarden.com/help/vault-timeout, github.com/bitwarden/clients and bitwarden/server, proton.me/support/proton-pass-pin, github.com/ProtonMail/WebClients, support.1password.com/auto-lock, agilebits.github.io/security-design, support.dashlane.com, docs.keeper.io.</p>
+</div>
+
+<h2 id="prs">PR map</h2>
+<div class="legend"><span><i style="background:#EEF3FB;border-color:#9DB4DA"></i>vault (backend)</span><span><i style="background:#F4ECF7;border-color:#C3A3D2"></i>vaultfrontend</span><span><i style="background:var(--warn-soft);border-color:#D9B66E"></i>both repos</span><span><span class="gate">review</span> owner reviews before merge</span></div>
+<div class="phase"><h3>Phase 1: harden the backend</h3><ul><li class="chip vault"><b>PR 1</b> azp exact match</li><li class="chip vault"><b>PR 2</b> safe logging</li><li class="chip vault"><b>PR 3</b> ownership in SQL, 404</li><li class="chip vault"><b>PR 4</b> generic errors</li><li class="chip vault"><b>PR 5</b> safe legacy Decrypt</li><li class="chip vault"><b>PR 6</b> sync verify skill</li></ul></div><div class="phase"><h3>Phase 2: encrypt in the browser</h3><ul><li class="chip vault"><b>PR 7</b> store wrapped keys</li><li class="chip vault"><b>PR 8</b> accept ciphertext</li><li class="chip frontend"><b>PR 9</b> crypto module</li><li class="chip frontend"><b>PR 10</b> setup + recovery key <span class=gate title="Owner reviews before merge">review</span></li><li class="chip frontend"><b>PR 11</b> unlock + auto-lock <span class=gate title="Owner reviews before merge">review</span></li><li class="chip frontend"><b>PR 12</b> encrypt and decrypt <span class=gate title="Owner reviews before merge">review</span></li><li class="chip vault"><b>PR 13</b> block v1 writes</li><li class="chip frontend"><b>PR 14</b> migrate v1 data <span class=gate title="Owner reviews before merge">review</span></li><li class="chip frontend"><b>PR 15</b> recover <span class=gate title="Owner reviews before merge">review</span></li><li class="chip both"><b>PR 16</b> sync verify skills</li><li class="chip both"><b>PR 17</b> verifier gate on key replacement <span class=gate title="Owner reviews before merge">review</span></li></ul></div><div class="phase"><h3>Phase 3: remove server encryption</h3><ul><li class="chip vault"><b>PR 18</b> delete ENCRYPTION_KEY</li></ul></div>
+<p>Data moves from version 1 (the server encrypts) to version 2 (the browser encrypts) in PR 14. Both versions work side by side until then. PR 18 removes version 1 once no user has had version 1 rows for 30 days, which outlasts Neon's longest history window.</p>
+
+<h2 id="words">Words used on this page</h2>
+<table><tbody>
+<tr><th scope="row">Vault key</th><td>A random 256-bit key, one per user. It encrypts every name and value. It exists in plaintext only in browser memory.</td></tr>
+<tr><th scope="row">Wrap</th><td>Encrypt one key with another key. A wrapped key is safe to store anywhere, like a locked box.</td></tr>
+<tr><th scope="row">Argon2id</th><td>A deliberately slow, memory-hungry function that turns a password into a key. It makes each guess expensive for an attacker who has the database.</td></tr>
+<tr><th scope="row">AES-GCM</th><td>The cipher the browser uses. It also detects tampering, so a wrong key or a changed ciphertext fails loudly instead of returning garbage.</td></tr>
+<tr><th scope="row">azp</th><td>The JWT claim that names the site a Clerk token was issued to. The API accepts a token only if its azp is the Vault frontend.</td></tr>
+<tr><th scope="row">Zero-knowledge</th><td>The server stores your data but holds no key that can read it.</td></tr>
+<tr><th scope="row">enc_version</th><td>1 means the server encrypted the row. 2 means the browser did. The column lets both kinds live side by side during the migration.</td></tr>
+</tbody></table>
+</main><script>
+document.querySelectorAll('.stepper').forEach(fig=>{
+  const caps=JSON.parse(fig.dataset.captions), els=[...fig.querySelectorAll('.el')], n=caps.length;
+  let cur=1;
+  const show=(k,all)=>{cur=k;
+    els.forEach(e=>{const s=+e.dataset.step;e.classList.toggle('hidden',!all&&s>k);e.classList.toggle('new',!all&&s===k&&n>1);});
+    fig.querySelector('.count').textContent=all?'all':k+' / '+n;
+    fig.querySelector('.cap').textContent=all?'':caps[k-1];
+    fig.querySelector('.prev').disabled=!all&&k===1;fig.querySelector('.next').disabled=!all&&k===n;};
+  fig.querySelector('.prev').onclick=()=>show(Math.max(1,cur-1));
+  fig.querySelector('.next').onclick=()=>show(Math.min(n,cur+1));
+  fig.querySelector('.all').onclick=()=>show(n,true);
+  if(n===1){fig.querySelector('.controls').style.display='none';}
+  show(1);
+});
+</script></body></html>
