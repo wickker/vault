@@ -30,5 +30,5 @@ Steps:
 
 ## Gotchas
 
-- A category that still has items cannot be deleted. At commit 7eed43b, the API returns 500 with `"category still has items associated with it"`. Delete or move the items first.
+- A category that still has items cannot be deleted. The API returns 409 with `"category still has items associated with it"`. Delete or move the items first.
 - A name is `VARCHAR(255) COLLATE "unicode"`. An empty name fails the OpenAPI validation with 400 before any handler runs.

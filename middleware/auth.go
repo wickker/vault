@@ -42,29 +42,27 @@ func Auth(frontendOrigins string) gin.HandlerFunc {
 		})
 		if err != nil {
 			log.Err(err).Msg("Unable to verify Clerk JWT.")
-			c.AbortWithStatusJSON(http.StatusUnauthorized, openapi.Error{
-				Message: err.Error(),
-			})
+			abortUnauthorized(c)
 			return
 		}
 
 		u, err := user.Get(c, claims.Subject)
 		if err != nil {
 			log.Err(err).Msg("Unable to get user from Clerk.")
-			c.AbortWithStatusJSON(http.StatusUnauthorized, openapi.Error{
-				Message: err.Error(),
-			})
+			abortUnauthorized(c)
 			return
 		}
 		if u == nil {
 			log.Error().Msg("Clerk user is nil.")
-			c.AbortWithStatusJSON(http.StatusUnauthorized, openapi.Error{
-				Message: "Clerk user is nil",
-			})
+			abortUnauthorized(c)
 			return
 		}
 
 		c.Set("user", u)
 		c.Next()
 	}
+}
+
+func abortUnauthorized(c *gin.Context) {
+	c.AbortWithStatusJSON(http.StatusUnauthorized, openapi.Error{Message: "unauthorized"})
 }

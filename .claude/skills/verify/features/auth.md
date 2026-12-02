@@ -31,6 +31,7 @@ Steps:
 
 ## Gotchas
 
+- Every 401 body is `{"message":"unauthorized"}`. It never holds Clerk's error text, so the body does not tell a bad signature from an expired token.
 - A token expires after 60 seconds. Get each token through `api.sh` or `token.sh` just before the call. An old copied token gets 401 for the wrong reason.
 - The `missing` variant comes from the Clerk Backend API. It is a real token with a valid signature. A 200 for it is a real security hole.
 - `middleware/auth.go` splits `FRONTEND_ORIGINS` on commas and accepts an `azp` only when it equals one entry exactly. Case and substrings don't match.

@@ -48,8 +48,6 @@ func (v *VaultService) getUser(c context.Context) (*clerk.User, error) {
 	return user, nil
 }
 
-var notFound = openapi.Error{Message: "not found"}
-
 func isNotFound(err error) bool {
 	return errors.Is(err, pgx.ErrNoRows)
 }

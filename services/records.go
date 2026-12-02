@@ -12,9 +12,7 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 	logger := v.getLogger(ctx)
 	user, err := v.getUser(ctx)
 	if err != nil {
-		return openapi.GetRecordsByItem4XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 401}, nil
+		return openapi.GetRecordsByItem4XXJSONResponse(unauthorized()), nil
 	}
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
@@ -25,11 +23,9 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.Params.ItemId).Msg("Unable to get item.")
 		if isNotFound(err) {
-			return openapi.GetRecordsByItem4XXJSONResponse{Body: notFound, StatusCode: 404}, nil
+			return openapi.GetRecordsByItem4XXJSONResponse(notFound()), nil
 		}
-		return openapi.GetRecordsByItem5XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 500}, nil
+		return openapi.GetRecordsByItem5XXJSONResponse(serverError(ctx)), nil
 	}
 
 	recordsByItem, err := v.queries.ListRecordsByItemId(ctx, sqlc.ListRecordsByItemIdParams{
@@ -38,9 +34,7 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.Params.ItemId).Msg("Unable to list records by item.")
-		return openapi.GetRecordsByItem5XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 500}, nil
+		return openapi.GetRecordsByItem5XXJSONResponse(serverError(ctx)), nil
 	}
 
 	records := make([]openapi.Record, len(recordsByItem))
@@ -48,9 +42,7 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 		decrypted, err := utils.Decrypt(r.Value, []byte(v.encryptionKey))
 		if err != nil {
 			logger.Err(err).Int32("record_id", r.ID).Msg("Unable to decrypt value.")
-			return openapi.GetRecordsByItem5XXJSONResponse{Body: openapi.Error{
-				Message: err.Error(),
-			}, StatusCode: 500}, nil
+			return openapi.GetRecordsByItem5XXJSONResponse(serverError(ctx)), nil
 		}
 
 		records[i] = openapi.Record{
@@ -71,9 +63,7 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 	logger := v.getLogger(ctx)
 	user, err := v.getUser(ctx)
 	if err != nil {
-		return openapi.CreateRecord4XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 401}, nil
+		return openapi.CreateRecord4XXJSONResponse(unauthorized()), nil
 	}
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
@@ -84,26 +74,20 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.Body.ItemId).Msg("Unable to get item.")
 		if isNotFound(err) {
-			return openapi.CreateRecord4XXJSONResponse{Body: notFound, StatusCode: 404}, nil
+			return openapi.CreateRecord4XXJSONResponse(notFound()), nil
 		}
-		return openapi.CreateRecord5XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 500}, nil
+		return openapi.CreateRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 
 	encrypted, err := utils.Encrypt(request.Body.Value, []byte(v.encryptionKey))
 	if err != nil {
 		logger.Err(err).Msg("Unable to encrypt record value.")
-		return openapi.CreateRecord5XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 500}, nil
+		return openapi.CreateRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 	record, err := v.queries.CreateRecord(ctx, sqlc.CreateRecordParams{Name: request.Body.Name, Value: encrypted, ItemID: item.ID})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.Body.ItemId).Msg("Unable to create record.")
-		return openapi.CreateRecord5XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 500}, nil
+		return openapi.CreateRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 
 	return openapi.CreateRecord201JSONResponse{
@@ -118,9 +102,7 @@ func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteR
 	logger := v.getLogger(ctx)
 	user, err := v.getUser(ctx)
 	if err != nil {
-		return openapi.DeleteRecord4XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 401}, nil
+		return openapi.DeleteRecord4XXJSONResponse(unauthorized()), nil
 	}
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
@@ -131,11 +113,9 @@ func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteR
 	if err != nil {
 		logger.Err(err).Int32("record_id", request.RecordId).Msg("Unable to delete record.")
 		if isNotFound(err) {
-			return openapi.DeleteRecord4XXJSONResponse{Body: notFound, StatusCode: 404}, nil
+			return openapi.DeleteRecord4XXJSONResponse(notFound()), nil
 		}
-		return openapi.DeleteRecord5XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 500}, nil
+		return openapi.DeleteRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 
 	return openapi.DeleteRecord204Response{}, nil
@@ -146,18 +126,14 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 	logger := v.getLogger(ctx)
 	user, err := v.getUser(ctx)
 	if err != nil {
-		return openapi.UpdateRecord4XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 401}, nil
+		return openapi.UpdateRecord4XXJSONResponse(unauthorized()), nil
 	}
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	encrypted, err := utils.Encrypt(request.Body.Value, []byte(v.encryptionKey))
 	if err != nil {
 		logger.Err(err).Msg("Unable to encrypt record value.")
-		return openapi.UpdateRecord5XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 500}, nil
+		return openapi.UpdateRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 	record, err := v.queries.UpdateRecord(ctx, sqlc.UpdateRecordParams{
 		Name:        request.Body.Name,
@@ -168,11 +144,9 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 	if err != nil {
 		logger.Err(err).Int32("record_id", request.RecordId).Msg("Unable to update record.")
 		if isNotFound(err) {
-			return openapi.UpdateRecord4XXJSONResponse{Body: notFound, StatusCode: 404}, nil
+			return openapi.UpdateRecord4XXJSONResponse(notFound()), nil
 		}
-		return openapi.UpdateRecord5XXJSONResponse{Body: openapi.Error{
-			Message: err.Error(),
-		}, StatusCode: 500}, nil
+		return openapi.UpdateRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 
 	return openapi.UpdateRecord200JSONResponse{

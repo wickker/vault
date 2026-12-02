@@ -1,6 +1,13 @@
 package middleware
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+)
 
 func TestOriginSetAllows(t *testing.T) {
 	tests := []struct {
@@ -27,5 +34,24 @@ func TestOriginSetAllows(t *testing.T) {
 				t.Errorf("parseOrigins(%q).allows(%q) = %v, want %v", tt.origins, tt.azp, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestAuthRejectionHidesClerkError(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(Auth("http://localhost:5173"))
+	router.GET("/", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer not-a-jwt")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", rec.Code)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"message":"unauthorized"}` {
+		t.Errorf("body = %s, want the generic unauthorized message", got)
 	}
 }

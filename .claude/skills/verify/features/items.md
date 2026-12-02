@@ -36,3 +36,4 @@ Steps:
 - A `category_id` that is deleted, does not exist, or belongs to another user gets `404 {"message":"not found"}` on create and update. The insert and the update select the category in SQL, so no row means 404.
 - `utils.Number.ToPgInt4` treats a `category_id` of 0 as no category.
 - Search runs `ILIKE '%phrase%'` on plaintext names in SQL. When names become encrypted, search moves to the frontend. Update this file then.
+- A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.

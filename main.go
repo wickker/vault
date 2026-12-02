@@ -110,9 +110,11 @@ func errorHandler(c *gin.Context, err error, statusCode int) {
 	}
 	logger.Err(err).Str("method", c.Request.Method).Msg("Error occurred on request.")
 
-	c.JSON(statusCode, openapi.Error{
-		Message: err.Error(),
-	})
+	message := err.Error()
+	if statusCode >= http.StatusInternalServerError {
+		message = "internal error"
+	}
+	c.JSON(statusCode, openapi.Error{Message: message})
 }
 
 func loadEnv() config.EnvConfig {
