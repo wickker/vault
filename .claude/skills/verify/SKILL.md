@@ -134,7 +134,7 @@ The Clerk test users stay, because the next run uses them again. To delete them,
 
 Keep this section true. A PR that changes the result of a journey also updates this section. `.github/scripts/check-docs.sh` asks for that update when a PR changes the auth code, a service, or a schema.
 
-These results are from 2026-12-02. The `auth.sh` result is from PR 1 of the security plan. The `cross-user.sh` result is from `origin/main` at commit 7eed43b.
+These results are from 2026-12-02. The `auth.sh` result is from PR 1 of the security plan. The `cross-user.sh` result is from PR 3.
 
 - `journeys/auth.sh` passes. Tokens with no `azp`, `azp=http://localhost` or `azp=https://evil.example` get 401.
-- `journeys/cross-user.sh` passes, but the API rejects user B with 500, not 404. The response body shows internal errors such as `"no rows in result set"`. The journey checks for any non-2xx status and for unchanged data. Change it to require 404 when the ownership PR lands.
+- `journeys/cross-user.sh` passes. Every call by user B on user A's IDs gets `404 {"message":"not found"}`, and A's data is unchanged.

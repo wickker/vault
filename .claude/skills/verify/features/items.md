@@ -28,6 +28,7 @@ Steps:
 - **Update.** Run `scripts/api.sh a good PUT /items/<id> '{"name":"Google","category_id":<cat>}'`. The status is `200`.
 - **Delete.** Run `scripts/api.sh a good DELETE /items/<id>`. The status is `204`, and the item is no longer in the list.
 - **Check the soft delete.** Query `items` and `records` with `docker exec vault-verify-pg psql`. The item row and each of its record rows have `deleted_at` set.
+- **Delete again.** Run the same `DELETE` a second time. The status is `404` and the body is `{"message":"not found"}`.
 
 ## Gotchas
 

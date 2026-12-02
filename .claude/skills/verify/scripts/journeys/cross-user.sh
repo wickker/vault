@@ -17,7 +17,7 @@ expect_2xx() {
 expect_reject() {
   local attack="$1" r; shift
   r="$(call "$@")"; log "[$attack] B: ${*:2} -> $r"
-  if [[ "$(code "$r")" == 2* ]]; then log "  FAIL: B got $(code "$r")"; fail=1; else log "  ok: rejected with $(code "$r")"; fi
+  if [[ "$r" == '404 {"message":"not found"}' ]]; then log "  ok: rejected with 404"; else log "  FAIL: B got $(code "$r"), want 404 not found"; fail=1; fi
 }
 
 log "== setup as user A"

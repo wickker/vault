@@ -28,6 +28,7 @@ Steps:
 - **Check encryption at rest.** Run `docker exec vault-verify-pg psql -U vault -d vault -tAc "select value from records where id=<id>"`. The output is a hex string that does not contain `hunter2-verify`.
 - **Update.** Run `scripts/api.sh a good PUT /records/<id> '{"name":"password","value":"new-verify"}'`. The status is `200`. A read shows `new-verify`. In the database, the value changed and is still ciphertext.
 - **Delete.** Run `scripts/api.sh a good DELETE /records/<id>`. The status is `204`. A read no longer shows the record. In the database, `deleted_at` is set.
+- **Delete again.** Run the same `DELETE` a second time. The status is `404` and the body is `{"message":"not found"}`.
 - **Check the log.** Run `grep -c -e hunter2-verify -e new-verify <evidence>/server.log`. The output is `0`.
 
 ## Gotchas

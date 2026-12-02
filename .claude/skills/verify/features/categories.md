@@ -26,6 +26,7 @@ Steps:
 - **Update.** Run `scripts/api.sh a good PUT /categories/<id> '{"name":"Money","color":"#111111"}'`. The status is `200`. List the categories again, and the list shows `Money`.
 - **Delete.** Run `scripts/api.sh a good DELETE /categories/<id>`. The status is `204`, and the list no longer shows the category.
 - **Check the soft delete.** Run `docker exec vault-verify-pg psql -U vault -d vault -tAc "select deleted_at is not null from categories where id=<id>"`. The output is `t`.
+- **Delete again.** Run the same `DELETE` a second time. The status is `404` and the body is `{"message":"not found"}`. A `PUT` on the deleted category gets the same 404.
 
 ## Gotchas
 
