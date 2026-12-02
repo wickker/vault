@@ -441,6 +441,96 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /keys:
+    get:
+      operationId: GetKeys
+      responses:
+        200:
+          description: The caller's key bundle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyBundle"
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        5XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: CreateKeys
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KeyBundle"
+      responses:
+        201:
+          description: The stored key bundle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyBundle"
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        5XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /keys/password:
+    put:
+      operationId: UpdatePasswordKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                kdf_params:
+                  $ref: "#/components/schemas/KdfParams"
+                kdf_salt:
+                  $ref: "#/components/schemas/KdfSalt"
+                wrapped_key_password:
+                  $ref: "#/components/schemas/WrappedKey"
+              required:
+                - kdf_params
+                - kdf_salt
+                - wrapped_key_password
+      responses:
+        200:
+          description: The key bundle after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyBundle"
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        5XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
 components:
   schemas:
@@ -500,3 +590,66 @@ components:
           type: string
         value:
           type: string
+
+    KeyBundle:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - kdf_params
+        - kdf_salt
+        - wrapped_key_password
+        - wrapped_key_recovery
+      properties:
+        version:
+          type: integer
+          format: int32
+          enum: [1]
+        kdf_params:
+          $ref: "#/components/schemas/KdfParams"
+        kdf_salt:
+          $ref: "#/components/schemas/KdfSalt"
+        wrapped_key_password:
+          $ref: "#/components/schemas/WrappedKey"
+        wrapped_key_recovery:
+          $ref: "#/components/schemas/WrappedKey"
+
+    KdfParams:
+      type: object
+      additionalProperties: false
+      required:
+        - algorithm
+        - memory_kib
+        - iterations
+        - parallelism
+      properties:
+        algorithm:
+          type: string
+          enum: [argon2id]
+        memory_kib:
+          type: integer
+          format: int32
+          minimum: 7168
+          maximum: 1048576
+        iterations:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 16
+        parallelism:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 8
+
+    KdfSalt:
+      description: 16 bytes in standard base64 with padding.
+      type: string
+      format: byte
+      pattern: "^[A-Za-z0-9+/]{21}[AQgw]==$"
+
+    WrappedKey:
+      description: AES-256-GCM output, 12-byte IV then 32-byte ciphertext then 16-byte tag, in standard base64.
+      type: string
+      format: byte
+      pattern: "^[A-Za-z0-9+/]{80}$"
