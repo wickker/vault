@@ -48,6 +48,13 @@ func (v *VaultService) getUser(c context.Context) (*clerk.User, error) {
 	return user, nil
 }
 
+func encVersion(sent *openapi.EncVersion) openapi.EncVersion {
+	if sent == nil {
+		return openapi.EncVersionServer
+	}
+	return *sent
+}
+
 func isNotFound(err error) bool {
 	return errors.Is(err, pgx.ErrNoRows)
 }

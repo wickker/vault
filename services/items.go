@@ -40,6 +40,7 @@ func (v *VaultService) GetItems(ctx context.Context, request openapi.GetItemsReq
 			Name:       item.Name,
 			CreatedAt:  item.CreatedAt.Time.String(),
 			CategoryId: item.CategoryID.Int32,
+			EncVersion: openapi.EncVersion(item.EncVersion),
 		})
 	}
 
@@ -59,6 +60,7 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 		Name:        request.Body.Name,
 		ClerkUserID: user.ID,
 		CategoryID:  request.Body.CategoryId,
+		EncVersion:  int16(encVersion(request.Body.EncVersion)),
 	})
 	if err != nil {
 		logger.Err(err).Int32("category_id", request.Body.CategoryId).Msg("Unable to create item.")
@@ -73,6 +75,7 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 		Id:         item.ID,
 		CreatedAt:  item.CreatedAt.Time.String(),
 		CategoryId: item.CategoryID.Int32,
+		EncVersion: openapi.EncVersion(item.EncVersion),
 	}, nil
 }
 
@@ -140,6 +143,7 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 			Int32: request.Body.CategoryId,
 			Valid: true,
 		},
+		EncVersion: int16(encVersion(request.Body.EncVersion)),
 	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to update item.")
@@ -154,5 +158,6 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 		Name:       item.Name,
 		CreatedAt:  item.CreatedAt.Time.String(),
 		CategoryId: item.CategoryID.Int32,
+		EncVersion: openapi.EncVersion(item.EncVersion),
 	}, nil
 }

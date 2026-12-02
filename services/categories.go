@@ -26,9 +26,10 @@ func (v *VaultService) GetCategories(ctx context.Context, _ openapi.GetCategorie
 	result := openapi.GetCategories200JSONResponse{}
 	for _, category := range categories {
 		result = append(result, openapi.Category{
-			Id:    category.ID,
-			Name:  category.Name,
-			Color: category.Color,
+			Id:         category.ID,
+			Name:       category.Name,
+			Color:      category.Color,
+			EncVersion: openapi.EncVersion(category.EncVersion),
 		})
 	}
 
@@ -48,6 +49,7 @@ func (v *VaultService) CreateCategory(ctx context.Context, request openapi.Creat
 		Name:        request.Body.Name,
 		Color:       request.Body.Color,
 		ClerkUserID: user.ID,
+		EncVersion:  int16(encVersion(request.Body.EncVersion)),
 	})
 	if err != nil {
 		logger.Err(err).Msg("Unable to create category.")
@@ -55,9 +57,10 @@ func (v *VaultService) CreateCategory(ctx context.Context, request openapi.Creat
 	}
 
 	return openapi.CreateCategory201JSONResponse{
-		Name:  category.Name,
-		Id:    category.ID,
-		Color: category.Color,
+		Name:       category.Name,
+		Id:         category.ID,
+		Color:      category.Color,
+		EncVersion: openapi.EncVersion(category.EncVersion),
 	}, nil
 }
 
@@ -116,6 +119,7 @@ func (v *VaultService) UpdateCategory(ctx context.Context, request openapi.Updat
 		Name:        request.Body.Name,
 		Color:       request.Body.Color,
 		ClerkUserID: user.ID,
+		EncVersion:  int16(encVersion(request.Body.EncVersion)),
 	})
 	if err != nil {
 		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to update category.")
@@ -126,8 +130,9 @@ func (v *VaultService) UpdateCategory(ctx context.Context, request openapi.Updat
 	}
 
 	return openapi.UpdateCategory200JSONResponse{
-		Id:    category.ID,
-		Name:  category.Name,
-		Color: category.Color,
+		Id:         category.ID,
+		Name:       category.Name,
+		Color:      category.Color,
+		EncVersion: openapi.EncVersion(category.EncVersion),
 	}, nil
 }

@@ -43,6 +43,8 @@ paths:
                 color:
                   type: string
                   minLength: 1
+                enc_version:
+                  $ref: "#/components/schemas/EncVersion"
               required:
                 - name
                 - color
@@ -113,6 +115,8 @@ paths:
                 color:
                   type: string
                   minLength: 1
+                enc_version:
+                  $ref: "#/components/schemas/EncVersion"
               required:
                 - name
                 - color
@@ -143,6 +147,7 @@ paths:
         - in: query
           name: search_phrase
           required: false
+          description: Matches version 1 names. Version 2 items are always returned, because the server cannot read their names.
           schema:
             type: string
         - in: query
@@ -193,6 +198,8 @@ paths:
                 category_id:
                   type: integer
                   format: int32
+                enc_version:
+                  $ref: "#/components/schemas/EncVersion"
               required:
                 - name
                 - category_id
@@ -263,6 +270,8 @@ paths:
                 category_id:
                   type: integer
                   format: int32
+                enc_version:
+                  $ref: "#/components/schemas/EncVersion"
               required:
                 - name
                 - category_id
@@ -306,6 +315,7 @@ paths:
                 required:
                   - id
                   - name
+                  - enc_version
                   - records
                 properties:
                   id:
@@ -313,6 +323,8 @@ paths:
                     format: int32
                   name:
                     type: string
+                  enc_version:
+                    $ref: "#/components/schemas/EncVersion"
                   records:
                     type: array
                     items:
@@ -347,6 +359,8 @@ paths:
                 item_id:
                   type: integer
                   format: int32
+                enc_version:
+                  $ref: "#/components/schemas/EncVersion"
               required:
                 - name
                 - value
@@ -418,6 +432,8 @@ paths:
                 value:
                   type: string
                   minLength: 1
+                enc_version:
+                  $ref: "#/components/schemas/EncVersion"
               required:
                 - name
                 - value
@@ -548,6 +564,7 @@ components:
         - id
         - color
         - name
+        - enc_version
       properties:
         id:
           type: integer
@@ -556,6 +573,8 @@ components:
           type: string
         color:
           type: string
+        enc_version:
+          $ref: "#/components/schemas/EncVersion"
 
     Item:
       type: object
@@ -564,6 +583,7 @@ components:
         - name
         - created_at
         - category_id
+        - enc_version
       properties:
         id:
           type: integer
@@ -575,6 +595,8 @@ components:
         category_id:
           type: integer
           format: int32
+        enc_version:
+          $ref: "#/components/schemas/EncVersion"
 
     Record:
       type: object
@@ -582,6 +604,7 @@ components:
         - id
         - name
         - value
+        - enc_version
       properties:
         id:
           type: integer
@@ -590,6 +613,19 @@ components:
           type: string
         value:
           type: string
+        enc_version:
+          $ref: "#/components/schemas/EncVersion"
+
+    EncVersion:
+      description: >-
+        1: the server encrypts a record's value and stores names as sent, up
+        to 255 characters. 2: the browser encrypted the name, and for a record
+        the value, and the server stores and returns them exactly as sent. A
+        request without it means 1.
+      type: integer
+      format: int32
+      enum: [1, 2]
+      x-enum-varnames: [EncVersionServer, EncVersionClient]
 
     KeyBundle:
       type: object
