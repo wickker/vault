@@ -17,6 +17,7 @@ func (v *VaultService) GetItems(ctx context.Context, request openapi.GetItemsReq
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	searchPhrase := utils.String{
 		Pointer: request.Params.SearchPhrase,
@@ -30,7 +31,7 @@ func (v *VaultService) GetItems(ctx context.Context, request openapi.GetItemsReq
 		CategoryID:  categoryID.ToPgInt4(),
 	})
 	if err != nil {
-		logger.Err(err).Msgf("Unable to list items by user [UserID: %s][Request: %+v].", user.ID, request.Params)
+		logger.Err(err).Msg("Unable to list items.")
 		return openapi.GetItems5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -58,6 +59,7 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	item, err := v.queries.CreateItem(ctx, sqlc.CreateItemParams{
 		Name:        request.Body.Name,
@@ -68,7 +70,7 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 		},
 	})
 	if err != nil {
-		logger.Err(err).Msgf("Unable to create item [Request: %+v][ClerkUserID: %s].", request.Body, user.ID)
+		logger.Err(err).Msg("Unable to create item.")
 		return openapi.CreateItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -91,6 +93,7 @@ func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteIte
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	tx, err := v.dbPool.Begin(ctx)
 	if err != nil {
@@ -109,13 +112,13 @@ func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteIte
 		ClerkUserID: user.ID,
 	})
 	if err != nil {
-		logger.Err(err).Msgf("Unable to delete item [ID: %v][ClerkUserID: %s].", request.ItemId, user.ID)
+		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to delete item.")
 		return openapi.DeleteItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	if item.ID == 0 {
-		logger.Err(err).Msgf("Unable to find item to delete [ID: %v][ClerkUserID: %s].", request.ItemId, user.ID)
+		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to find item to delete.")
 		return openapi.DeleteItem5XXJSONResponse{Body: openapi.Error{
 			Message: "Item not found",
 		}, StatusCode: 500}, nil
@@ -123,7 +126,7 @@ func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteIte
 
 	// delete associated records
 	if _, err := qtx.DeleteRecords(ctx, request.ItemId); err != nil {
-		logger.Err(err).Msgf("Unable to delete records [ItemID: %v].", request.ItemId)
+		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to delete records.")
 		return openapi.DeleteItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -148,6 +151,7 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	item, err := v.queries.UpdateItem(ctx, sqlc.UpdateItemParams{
 		ID:          request.ItemId,
@@ -159,13 +163,13 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 		},
 	})
 	if err != nil {
-		logger.Err(err).Msgf("Unable to update item [Request: %+v][ClerkUserID: %s].", request, user.ID)
+		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to update item.")
 		return openapi.UpdateItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	if item.ID == 0 {
-		logger.Err(err).Msgf("Unable to find item to update [Request: %+v][ClerkUserID: %s].", request, user.ID)
+		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to find item to update.")
 		return openapi.UpdateItem5XXJSONResponse{Body: openapi.Error{
 			Message: "Item not found",
 		}, StatusCode: 500}, nil

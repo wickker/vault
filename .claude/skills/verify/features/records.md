@@ -33,6 +33,6 @@ Steps:
 ## Gotchas
 
 - Use a value that ends in `-verify`. A common word could match other text in the log or the database.
-- The handler logs the request only when encryption fails, in the `[Request: %+v]` line. A clean log after a successful call does not prove that this leak is fixed. Read the code change as well.
+- Handlers log fields such as `user_id`, `item_id` and `record_id`, never a request or a value. `services/records_test.go` checks that the failure paths log `user_id` and not the value. A clean log after a successful call proves little, so the live check is `grep -c` on `server.log` plus `user_id` on its lines.
 - Each run uses a new test encryption key. Ciphertext from one run cannot be decrypted in the next run.
 - Today the server decrypts every value with one shared key. When encryption moves to the frontend, `value` becomes ciphertext that the frontend sends, and the "Read" step changes.

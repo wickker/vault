@@ -17,10 +17,11 @@ func (v *VaultService) GetCategories(ctx context.Context, _ openapi.GetCategorie
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	categories, err := v.queries.ListCategoriesByUser(ctx, user.ID)
 	if err != nil {
-		logger.Err(err).Msgf("Unable to list categories by user [UserID: %s].", user.ID)
+		logger.Err(err).Msg("Unable to list categories.")
 		return openapi.GetCategories5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -47,6 +48,7 @@ func (v *VaultService) CreateCategory(ctx context.Context, request openapi.Creat
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	category, err := v.queries.CreateCategory(ctx, sqlc.CreateCategoryParams{
 		Name:        request.Body.Name,
@@ -54,7 +56,7 @@ func (v *VaultService) CreateCategory(ctx context.Context, request openapi.Creat
 		ClerkUserID: user.ID,
 	})
 	if err != nil {
-		logger.Err(err).Msgf("Unable to create category [Request: %+v][ClerkUserID: %s].", request.Body, user.ID)
+		logger.Err(err).Msg("Unable to create category.")
 		return openapi.CreateCategory5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -76,6 +78,7 @@ func (v *VaultService) DeleteCategory(ctx context.Context, request openapi.Delet
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	itemsWithCategory, err := v.queries.ListItemsByCategory(ctx, sqlc.ListItemsByCategoryParams{
 		CategoryID: pgtype.Int4{
@@ -85,14 +88,14 @@ func (v *VaultService) DeleteCategory(ctx context.Context, request openapi.Delet
 		ClerkUserID: user.ID,
 	})
 	if err != nil {
-		logger.Err(err).Msgf("Unable to get items by category [CategoryID: %v][ClerkUserID: %s].", request.CategoryId, user.ID)
+		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to get items by category.")
 		return openapi.DeleteCategory5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	if len(itemsWithCategory) > 0 {
 		err := errors.New("category still has items associated with it")
-		logger.Err(err).Msgf("Unable to delete category [CategoryID: %v]", request.CategoryId)
+		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to delete category.")
 		return openapi.DeleteCategory5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -103,13 +106,13 @@ func (v *VaultService) DeleteCategory(ctx context.Context, request openapi.Delet
 		ClerkUserID: user.ID,
 	})
 	if err != nil {
-		logger.Err(err).Msgf("Unable to delete category [CategoryID: %v][ClerkUserID: %s].", request.CategoryId, user.ID)
+		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to delete category.")
 		return openapi.DeleteCategory5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	if category.ID == 0 {
-		logger.Err(err).Msgf("Unable to find category to delete [CategoryID: %v][ClerkUserID: %s].", request.CategoryId, user.ID)
+		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to find category to delete.")
 		return openapi.DeleteCategory5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -127,6 +130,7 @@ func (v *VaultService) UpdateCategory(ctx context.Context, request openapi.Updat
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	category, err := v.queries.UpdateCategory(ctx, sqlc.UpdateCategoryParams{
 		ID:          request.CategoryId,
@@ -135,13 +139,13 @@ func (v *VaultService) UpdateCategory(ctx context.Context, request openapi.Updat
 		ClerkUserID: user.ID,
 	})
 	if err != nil {
-		logger.Err(err).Msgf("Unable to update category [Request: %+v][ClerkUserID: %s].", request, user.ID)
+		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to update category.")
 		return openapi.UpdateCategory5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	if category.ID == 0 {
-		logger.Err(err).Msgf("Unable to find category to update [Request: %+v][ClerkUserID: %s].", request, user.ID)
+		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to find category to update.")
 		return openapi.UpdateCategory5XXJSONResponse{Body: openapi.Error{
 			Message: "Item not found",
 		}, StatusCode: 500}, nil

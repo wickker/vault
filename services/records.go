@@ -17,18 +17,19 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	// check that item belongs to user
 	item, err := v.queries.GetItem(ctx, request.Params.ItemId)
 	if err != nil {
-		logger.Err(err).Msgf("Unable to get item [ItemID: %v].", request.Params.ItemId)
+		logger.Err(err).Int32("item_id", request.Params.ItemId).Msg("Unable to get item.")
 		return openapi.GetRecordsByItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	if item.ClerkUserID != user.ID {
 		err = fmt.Errorf("requested item does not belong to user")
-		logger.Err(err).Msgf("Unable to match user IDs [itemUserID: %s][currentUserID: %s][ItemID: %v].", item.ClerkUserID, user.ID, request.Params.ItemId)
+		logger.Err(err).Int32("item_id", request.Params.ItemId).Msg("Item does not belong to user.")
 		return openapi.GetRecordsByItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -36,7 +37,7 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 
 	recordsByItem, err := v.queries.ListRecordsByItemId(ctx, request.Params.ItemId)
 	if err != nil {
-		logger.Err(err).Msgf("Unable to list records by item [UserID: %s][ItemID: %v].", user.ID, request.Params.ItemId)
+		logger.Err(err).Int32("item_id", request.Params.ItemId).Msg("Unable to list records by item.")
 		return openapi.GetRecordsByItem5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -46,7 +47,7 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 	for i, r := range recordsByItem {
 		decrypted, err := utils.Decrypt(r.Value, []byte(v.encryptionKey))
 		if err != nil {
-			logger.Err(err).Msgf("Unable to decrypt value [RecordID: %v].", r.ID)
+			logger.Err(err).Int32("record_id", r.ID).Msg("Unable to decrypt value.")
 			return openapi.GetRecordsByItem5XXJSONResponse{Body: openapi.Error{
 				Message: err.Error(),
 			}, StatusCode: 500}, nil
@@ -74,18 +75,19 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	// check that item belongs to user
 	item, err := v.queries.GetItem(ctx, request.Body.ItemId)
 	if err != nil {
-		logger.Err(err).Msgf("Unable to get item [ItemID: %v].", request.Body.ItemId)
+		logger.Err(err).Int32("item_id", request.Body.ItemId).Msg("Unable to get item.")
 		return openapi.CreateRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	if item.ClerkUserID != user.ID {
 		err = fmt.Errorf("requested item does not belong to user")
-		logger.Err(err).Msgf("Unable to match user IDs [itemUserID: %s][currentUserID: %s][ItemID: %v].", item.ClerkUserID, user.ID, request.Body.ItemId)
+		logger.Err(err).Int32("item_id", request.Body.ItemId).Msg("Item does not belong to user.")
 		return openapi.CreateRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -93,14 +95,14 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 
 	encrypted, err := utils.Encrypt(request.Body.Value, []byte(v.encryptionKey))
 	if err != nil {
-		logger.Err(err).Msgf("Unable to encrypt record value [Request: %+v].", request)
+		logger.Err(err).Msg("Unable to encrypt record value.")
 		return openapi.CreateRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	record, err := v.queries.CreateRecord(ctx, sqlc.CreateRecordParams{Name: request.Body.Name, Value: encrypted, ItemID: request.Body.ItemId})
 	if err != nil {
-		logger.Err(err).Msgf("Unable to create record [Name: %s][Value: %s][ItemID: %v].", request.Body.Name, encrypted, request.Body.ItemId)
+		logger.Err(err).Int32("item_id", request.Body.ItemId).Msg("Unable to create record.")
 		return openapi.CreateRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -122,18 +124,19 @@ func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteR
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	// check that record belongs to user
 	recordUserID, err := v.queries.GetRecordUserID(ctx, request.RecordId)
 	if err != nil {
-		logger.Err(err).Msgf("Unable to get record userID [recordID: %v].", request.RecordId)
+		logger.Err(err).Int32("record_id", request.RecordId).Msg("Unable to get record user ID.")
 		return openapi.DeleteRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	if recordUserID != user.ID {
 		err = fmt.Errorf("requested item does not belong to user")
-		logger.Err(err).Msgf("Unable to match user IDs [itemUserID: %s][currentUserID: %s].", recordUserID, user.ID)
+		logger.Err(err).Int32("record_id", request.RecordId).Msg("Record does not belong to user.")
 		return openapi.DeleteRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -141,7 +144,7 @@ func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteR
 
 	record, err := v.queries.DeleteRecord(ctx, request.RecordId)
 	if err != nil || record.ID == 0 {
-		logger.Err(err).Msgf("Unable to delete record [recordID: %v].", request.RecordId)
+		logger.Err(err).Int32("record_id", request.RecordId).Msg("Unable to delete record.")
 		return openapi.DeleteRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -159,18 +162,19 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 			Message: err.Error(),
 		}, StatusCode: 401}, nil
 	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	// check that record belongs to user
 	recordUserID, err := v.queries.GetRecordUserID(ctx, request.RecordId)
 	if err != nil {
-		logger.Err(err).Msgf("Unable to get record userID [recordID: %v].", request.RecordId)
+		logger.Err(err).Int32("record_id", request.RecordId).Msg("Unable to get record user ID.")
 		return openapi.UpdateRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
 	}
 	if recordUserID != user.ID {
 		err = fmt.Errorf("requested item does not belong to user")
-		logger.Err(err).Msgf("Unable to match user IDs [itemUserID: %s][currentUserID: %s].", recordUserID, user.ID)
+		logger.Err(err).Int32("record_id", request.RecordId).Msg("Record does not belong to user.")
 		return openapi.UpdateRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -178,7 +182,7 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 
 	encrypted, err := utils.Encrypt(request.Body.Value, []byte(v.encryptionKey))
 	if err != nil {
-		logger.Err(err).Msgf("Unable to encrypt record value [Request: %+v].", request)
+		logger.Err(err).Msg("Unable to encrypt record value.")
 		return openapi.UpdateRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil
@@ -189,7 +193,7 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 		ID:    request.RecordId,
 	})
 	if err != nil || record.ID == 0 {
-		logger.Err(err).Msgf("Unable to update record [ID: %v][Name: %s][Value: %s].", request.RecordId, request.Body.Name, encrypted)
+		logger.Err(err).Int32("record_id", request.RecordId).Msg("Unable to update record.")
 		return openapi.UpdateRecord5XXJSONResponse{Body: openapi.Error{
 			Message: err.Error(),
 		}, StatusCode: 500}, nil

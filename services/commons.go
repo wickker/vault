@@ -41,7 +41,7 @@ func (v *VaultService) getUser(c context.Context) (*clerk.User, error) {
 	user, ok := c.Value("user").(*clerk.User)
 	if !ok {
 		err := errors.New("failed to parse clerk user from context")
-		logger.Err(err).Msgf("Unable to parse clerk user from context [User: %+v].", user)
+		logger.Err(err).Msg("Unable to parse clerk user from context.")
 		return nil, err
 	}
 	return user, nil
