@@ -1,0 +1,55 @@
+# Vault
+
+The Go REST API behind Vault, a personal password and secrets manager.
+
+## Stack
+
+- Go 1.23, Gin, PostgreSQL through pgx v5
+- oapi-codegen for the strict server and the models, sqlc for queries
+- Clerk for auth, zerolog for logs
+- Listens on `:9000`. `GET /` is the health check.
+
+## Layout
+
+- `openapi/openapi.yaml`: the API contract. `main.go` prefixes every path with `/protected` at runtime, so the spec leaves the prefix out.
+- `services/`: one file per resource, such as `categories.go`, `items.go` and `records.go`. `VaultService` implements `openapi.StrictServerInterface`.
+- `db/schemas/`: migrations `vN.sql`, applied in order by hand with `psql`. Add a new `vN.sql` and don't edit old ones.
+- `db/queries/`: sqlc query files. `db/sqlc/` is generated.
+- `middleware/`: CORS, request ID and Clerk auth.
+- `utils/`: AES encryption and pgtype helpers.
+
+## Generated code
+
+Never edit `openapi/*.gen.go` or `db/sqlc/*`. Change the source and regenerate:
+
+- Spec changed: `make server` and `make models`
+- Queries or schemas changed: `sqlc generate`
+
+Then run `go build ./...` to check the services still satisfy the interface.
+
+## Rules
+
+- Scope every query to the Clerk user. Filter by `clerk_user_id`.
+- Deletes are soft. Set `deleted_at = NOW()` and filter `deleted_at IS NULL` on reads.
+- Record values are encrypted with `utils.Encrypt` before insert and decrypted with `utils.Decrypt` on read. Never store or log a plain value.
+- Handlers return typed 4XX/5XX response objects with `openapi.Error` and a nil Go error. Log with `v.getLogger(ctx)`, and put context in brackets, as in `[UserID: %s]`.
+- Get the user with `v.getUser(ctx)`. A failure means 401.
+
+## Env
+
+`.env` is gitignored. It holds `ENV`, `CLERK_SECRET_KEY`, `DATABASE_URL`, `FRONTEND_ORIGINS`, `ENCRYPTION_KEY`. Never print or commit their values. Auth checks the JWT's `azp` claim against `FRONTEND_ORIGINS`.
+
+## Run
+
+`go run main.go`
+
+## Verify
+
+Prove each backend change with the `verify` skill in `.claude/skills/verify/SKILL.md` before you call it done. The skill runs the API against a Postgres container that it creates and deletes. It uses real Clerk dev-instance tokens for two test users. Never point verification at the Neon database. Evidence goes to `.verify/evidence/`, which is gitignored.
+
+## Docs
+
+- `README.md` is for people and points at the source files. Don't copy endpoints, env vars or the file tree into it. Link the file that owns them.
+- `.github/scripts/check-docs.sh` runs on every PR. Run it locally before you push. When it names a doc, update that doc in the same PR. Add `Docs: none, <reason>` to the PR description only when the doc is still correct.
+- When a change makes a verify journey pass or fail differently, update the matching feature file and the "Known baseline" in `SKILL.md` in the same PR.
+- At the end of each phase of a multi-PR plan, run `/maintain-verification-skill` and land its fixes as their own PR.

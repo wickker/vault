@@ -1,0 +1,36 @@
+# Items
+
+An item is one entry in the vault, such as "Gmail". It belongs to a category and holds records. The user can create items, list them with search, filter, and sort, update them, and delete them.
+
+## Sub-features
+
+- `item-create`: Create an item with `name` and `category_id`.
+- `item-list`: List items. `order_by` is required. `search_phrase` and `category_id` are optional.
+- `item-search`: `search_phrase` matches any part of the name and ignores case.
+- `item-update`: Change the name or the category.
+- `item-delete`: Soft-delete the item and all of its records in one transaction.
+
+## How to get to it (user POV)
+
+- The home list on the frontend has a search box, a category filter, and a sort menu. The user can also add, edit, and delete an item.
+
+## Driving it with api.sh
+
+Preconditions:
+
+- `doctor.sh` exits with 0, and user A has a category with ID `<cat>`.
+
+Steps:
+
+- **Create.** Run `scripts/api.sh a good POST /items '{"name":"Gmail","category_id":<cat>}'`. The status is `201`.
+- **Search.** Run `scripts/api.sh a good GET '/items?order_by=name_asc&search_phrase=gma'`. The status is `200`, and the list contains `Gmail`. With `search_phrase=zzz`, the list is `[]`.
+- **Filter and sort.** Run `scripts/api.sh a good GET '/items?order_by=created_at_desc&category_id=<cat>'`. The list has only items in that category, newest first.
+- **Update.** Run `scripts/api.sh a good PUT /items/<id> '{"name":"Google","category_id":<cat>}'`. The status is `200`.
+- **Delete.** Run `scripts/api.sh a good DELETE /items/<id>`. The status is `204`, and the item is no longer in the list.
+- **Check the soft delete.** Query `items` and `records` with `docker exec vault-verify-pg psql`. The item row and each of its record rows have `deleted_at` set.
+
+## Gotchas
+
+- `order_by` is required. A call without it gets 400 from the OpenAPI validation. That is not a bug in the handler.
+- `utils.Number.ToPgInt4` treats a `category_id` of 0 as no category.
+- Search runs `ILIKE '%phrase%'` on plaintext names in SQL. When names become encrypted, search moves to the frontend. Update this file then.

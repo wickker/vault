@@ -1,0 +1,38 @@
+# Records
+
+Records are the secrets. Each record is a name and a value under an item, such as the name `password` with the value `hunter2`. The user can create, read, update, and delete records. The database must store each value encrypted, and the logs must never contain a value.
+
+## Sub-features
+
+- `rec-create`: Add a record to an item that the user owns. The response contains the plaintext value.
+- `rec-read`: `GET /records?itemId=` returns the item and its records, decrypted and sorted by name.
+- `rec-update`: Change the name and the value.
+- `rec-delete`: Soft-delete one record.
+- `rec-at-rest`: The database stores ciphertext, not the value.
+- `rec-no-log`: The value never appears in `server.log`.
+
+## How to get to it (user POV)
+
+- The user opens an item on the frontend. In the record dialog, `RecordModal`, the user adds, views, edits, or deletes records.
+
+## Driving it with api.sh
+
+Preconditions:
+
+- `doctor.sh` exits with 0, and user A has an item with ID `<item>`.
+
+Steps:
+
+- **Create.** Run `scripts/api.sh a good POST /records '{"name":"password","value":"hunter2-verify","item_id":<item>}'`. The status is `201`, and the body has `"value":"hunter2-verify"`.
+- **Read.** Run `scripts/api.sh a good GET '/records?itemId=<item>'`. The status is `200`. The `records` list has the name `password` with the value `hunter2-verify`.
+- **Check encryption at rest.** Run `docker exec vault-verify-pg psql -U vault -d vault -tAc "select value from records where id=<id>"`. The output is a hex string that does not contain `hunter2-verify`.
+- **Update.** Run `scripts/api.sh a good PUT /records/<id> '{"name":"password","value":"new-verify"}'`. The status is `200`. A read shows `new-verify`. In the database, the value changed and is still ciphertext.
+- **Delete.** Run `scripts/api.sh a good DELETE /records/<id>`. The status is `204`. A read no longer shows the record. In the database, `deleted_at` is set.
+- **Check the log.** Run `grep -c -e hunter2-verify -e new-verify <evidence>/server.log`. The output is `0`.
+
+## Gotchas
+
+- Use a value that ends in `-verify`. A common word could match other text in the log or the database.
+- The handler logs the request only when encryption fails, in the `[Request: %+v]` line. A clean log after a successful call does not prove that this leak is fixed. Read the code change as well.
+- Each run uses a new test encryption key. Ciphertext from one run cannot be decrypted in the next run.
+- Today the server decrypts every value with one shared key. When encryption moves to the frontend, `value` becomes ciphertext that the frontend sends, and the "Read" step changes.

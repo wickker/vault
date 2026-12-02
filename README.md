@@ -1,143 +1,72 @@
 # Vault
 
-A secure key-value data manager with encrypted storage, built with Go and PostgreSQL.
+The Go REST API behind Vault, a password and secrets manager. Users sign in with Clerk. Each user stores records under items, and groups items into categories. A record is a name and a value. Record values are encrypted before they reach the database.
 
-## Overview
+This README covers setup and the everyday commands. The facts themselves live in the code, so this file points there instead of copying them:
 
-Vault is a REST API service that allows users to securely store and manage sensitive information like passwords, API keys, and other confidential data. The application features:
-
-- **Secure Encryption**: All sensitive data is encrypted using AES-256 encryption before storage
-- **User Authentication**: Integration with Clerk for secure user authentication and authorization
-- **Categorized Storage**: Organize your sensitive data into categories for better management
-- **OpenAPI Specification**: Fully documented REST API with OpenAPI 3.0 specification
-- **Database-First Approach**: Uses SQLC for type-safe database operations
-
-## Features
-
-- 🔐 **Encrypted Data Storage**: All sensitive values are encrypted before being stored in the database
-- 👤 **User Authentication**: Secure authentication using Clerk
-- 📁 **Categories**: Organize items into custom categories with colors
-- 📝 **Items & Records**: Store items with multiple key-value records
-- 🔍 **Search & Filter**: Search items by name and filter by category
-- 🚀 **RESTful API**: Clean REST API with comprehensive OpenAPI documentation
-- 📊 **Database Migrations**: Version-controlled database schema with PostgreSQL
-- 🛡️ **Security Middleware**: CORS, request ID tracking, and authentication middleware
-
-## Tech Stack
-
-- **Backend**: Go 1.23.4 with Gin web framework
-- **Database**: PostgreSQL with SQLC for type-safe queries
-- **Authentication**: Clerk SDK for user management
-- **Encryption**: AES-256 encryption for sensitive data
-- **API Documentation**: OpenAPI 3.0 with code generation
-- **Logging**: Structured logging with Zerolog
+| For | Read |
+| --- | --- |
+| Endpoints, request and response shapes | `openapi/openapi.yaml` |
+| Environment variables and defaults | `config/config.go` |
+| Database schema | `db/schemas/v*.sql`, applied in order |
+| Code layout and coding rules | `CLAUDE.md` |
+| How to verify a change end to end | `.claude/skills/verify/SKILL.md` |
 
 ## Prerequisites
 
-- Go 1.23.4 or later
-- PostgreSQL database
-- Clerk account for authentication
+- Go, at the version in `go.mod`
+- A PostgreSQL database
+- A Clerk application
+- Docker, for verification only
 
-## Environment Variables
+## Setup
 
-Create a `.env` file in the root directory with the following variables:
+1. Install dependencies: `go mod download`
+2. Create `.env` in the repo root. It is gitignored. The keys come from `config/config.go`:
 
-```env
-ENV=dev
-CLERK_SECRET_KEY=your_clerk_secret_key
-DATABASE_URL=your_db_url
-FRONTEND_ORIGINS=http://localhost:5173
-ENCRYPTION_KEY=your_encryption_key
-```
-
-## Installation
-
-1. Clone the repository:
-   ```bash
-   git clone <repository-url>
-   cd vault
+   ```env
+   ENV=dev
+   CLERK_SECRET_KEY=your_clerk_secret_key
+   DATABASE_URL=your_db_url
+   FRONTEND_ORIGINS=http://localhost:5173
+   ENCRYPTION_KEY=your_encryption_key
    ```
 
-2. Install dependencies:
+   `FRONTEND_ORIGINS` is a comma-separated list. A Clerk token is accepted only when its `azp` claim names one of these origins.
+
+3. Apply every migration, in order:
+
    ```bash
-   go mod install
+   for f in db/schemas/v*.sql; do psql "$DATABASE_URL" -f "$f"; done
    ```
 
-3. Set up your environment variables in `.env` file
+## Run
 
-4. Set up your PostgreSQL database and run migrations:
-   ```bash
-   # Apply the database schemas
-   psql $DATABASE_URL -f db/schemas/v1.sql
-   psql $DATABASE_URL -f db/schemas/v2.sql
-   ```
-
-## Development
-
-1. `make server` to generate Gin server methods 
-2. `make models` to generate controller (service) models
-3. `sqlc generate` to generate db methods and models
-
-After making changes to the OpenAPI specification (`openapi/openapi.yaml`) or database queries, run the appropriate command above to regenerate the code.
-
-## Running the Application
-
-1. Start the server:
-   ```bash
-   go run main.go
-   ```
-
-2. The API will be available at `http://localhost:9000`
-
-3. Health check endpoint: `GET http://localhost:9000/`
-
-## API Documentation
-
-The API is documented using OpenAPI 3.0 specification. You can find the specification in `openapi/openapi.yaml`.
-
-### Main Endpoints
-
-- **Categories**: `/protected/categories`
-  - Create, read, update, delete categories
-  - Each category has a name and color
-
-- **Items**: `/protected/items`
-  - Create, read, update, delete items within categories
-  - Support for search and filtering
-
-- **Records**: `/protected/records`
-  - Create, read, update, delete key-value records within items
-  - All values are automatically encrypted
-
-### Authentication
-
-All protected endpoints require a valid Clerk JWT token passed in the `Authorization` header:
-
-```
-Authorization: Bearer <your-clerk-jwt-token>
+```bash
+go run main.go
 ```
 
-## Project Structure
+The API listens on `:9000`. `GET /` is the health check. Every other route is the path in `openapi/openapi.yaml` with a `/protected` prefix, and needs `Authorization: Bearer <Clerk session token>`.
 
+## Change the code
+
+- Spec changed: `make server` and `make models`
+- Queries or schemas changed: `sqlc generate`
+- Then `go build ./...`
+
+Never edit `openapi/*.gen.go` or `db/sqlc/*` by hand.
+
+## Verify a change
+
+```bash
+.claude/skills/verify/scripts/up.sh
+.claude/skills/verify/scripts/journeys/auth.sh
+.claude/skills/verify/scripts/journeys/cross-user.sh
+.claude/skills/verify/scripts/down.sh
 ```
-vault/
-├── config/           # Configuration and environment handling
-├── db/              # Database schemas, queries, and generated models
-│   ├── queries/     # SQL queries for SQLC
-│   ├── schemas/     # Database migration files
-│   └── sqlc/        # Generated database models and methods
-├── middleware/      # HTTP middleware (auth, CORS, request ID)
-├── openapi/         # OpenAPI specification and generated code
-├── services/        # Business logic and API handlers
-├── utils/           # Utility functions (encryption, etc.)
-├── main.go          # Application entry point
-├── Makefile         # Build automation
-└── sqlc.yaml        # SQLC configuration
-```
 
-## Security
+These scripts start the API against a Postgres container that they create and delete. They use real tokens from a Clerk dev instance, so `CLERK_SECRET_KEY` in `.env` must start with `sk_test_`. They never use `DATABASE_URL`. `SKILL.md` covers the rest, and evidence goes to `.verify/evidence/`.
 
-- All sensitive data (record values) are encrypted using AES-256 encryption
-- User authentication is handled by Clerk with JWT verification
-- CORS middleware configured for secure cross-origin requests
-- Request ID tracking for better debugging and monitoring
+## Keep the docs current
+
+Pull requests run `.github/scripts/check-docs.sh`. The check fails when a PR changes code that a doc describes and leaves that doc unchanged. The failure message names the doc to update. When no doc change is needed, add a line `Docs: none, <reason>` to the PR description.
