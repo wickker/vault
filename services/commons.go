@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/clerk/clerk-sdk-go/v2"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
@@ -41,8 +42,12 @@ func (v *VaultService) getUser(c context.Context) (*clerk.User, error) {
 	user, ok := c.Value("user").(*clerk.User)
 	if !ok {
 		err := errors.New("failed to parse clerk user from context")
-		logger.Err(err).Msgf("Unable to parse clerk user from context [User: %+v].", user)
+		logger.Err(err).Msg("Unable to parse clerk user from context.")
 		return nil, err
 	}
 	return user, nil
+}
+
+func isNotFound(err error) bool {
+	return errors.Is(err, pgx.ErrNoRows)
 }

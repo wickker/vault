@@ -1,6 +1,10 @@
 -- name: CreateItem :one
 INSERT INTO items (name, clerk_user_id, category_id)
-VALUES ($1, $2, $3)
+SELECT @name::text, @clerk_user_id::text, categories.id
+FROM categories
+WHERE categories.id = @category_id
+AND categories.clerk_user_id = @clerk_user_id
+AND categories.deleted_at IS NULL
 RETURNING *;
 
 -- name: DeleteItem :one
@@ -8,12 +12,14 @@ UPDATE items
 SET deleted_at = NOW()
 WHERE id = $1
 AND clerk_user_id = $2
+AND deleted_at IS NULL
 RETURNING *;
 
 -- name: GetItem :one
-SELECT id, name, clerk_user_id
+SELECT id, name
 FROM items
 WHERE id = $1
+AND clerk_user_id = $2
 AND deleted_at IS NULL;
 
 -- name: ListItemsByUser :many
@@ -48,6 +54,14 @@ AND deleted_at IS NULL;
 UPDATE items
 SET name = $1,
 category_id = $2
-WHERE id = $3
-AND clerk_user_id = $4
+WHERE items.id = $3
+AND items.clerk_user_id = $4
+AND items.deleted_at IS NULL
+AND EXISTS (
+SELECT 1
+FROM categories
+WHERE categories.id = $2
+AND categories.clerk_user_id = $4
+AND categories.deleted_at IS NULL
+)
 RETURNING *;

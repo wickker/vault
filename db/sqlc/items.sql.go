@@ -13,14 +13,18 @@ import (
 
 const createItem = `-- name: CreateItem :one
 INSERT INTO items (name, clerk_user_id, category_id)
-VALUES ($1, $2, $3)
+SELECT $1::text, $2::text, categories.id
+FROM categories
+WHERE categories.id = $3
+AND categories.clerk_user_id = $2
+AND categories.deleted_at IS NULL
 RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id
 `
 
 type CreateItemParams struct {
 	Name        string
 	ClerkUserID string
-	CategoryID  pgtype.Int4
+	CategoryID  int32
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -43,6 +47,7 @@ UPDATE items
 SET deleted_at = NOW()
 WHERE id = $1
 AND clerk_user_id = $2
+AND deleted_at IS NULL
 RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id
 `
 
@@ -67,22 +72,27 @@ func (q *Queries) DeleteItem(ctx context.Context, arg DeleteItemParams) (Item, e
 }
 
 const getItem = `-- name: GetItem :one
-SELECT id, name, clerk_user_id
+SELECT id, name
 FROM items
 WHERE id = $1
+AND clerk_user_id = $2
 AND deleted_at IS NULL
 `
 
-type GetItemRow struct {
+type GetItemParams struct {
 	ID          int32
-	Name        string
 	ClerkUserID string
 }
 
-func (q *Queries) GetItem(ctx context.Context, id int32) (GetItemRow, error) {
-	row := q.db.QueryRow(ctx, getItem, id)
+type GetItemRow struct {
+	ID   int32
+	Name string
+}
+
+func (q *Queries) GetItem(ctx context.Context, arg GetItemParams) (GetItemRow, error) {
+	row := q.db.QueryRow(ctx, getItem, arg.ID, arg.ClerkUserID)
 	var i GetItemRow
-	err := row.Scan(&i.ID, &i.Name, &i.ClerkUserID)
+	err := row.Scan(&i.ID, &i.Name)
 	return i, err
 }
 
@@ -189,8 +199,16 @@ const updateItem = `-- name: UpdateItem :one
 UPDATE items
 SET name = $1,
 category_id = $2
-WHERE id = $3
-AND clerk_user_id = $4
+WHERE items.id = $3
+AND items.clerk_user_id = $4
+AND items.deleted_at IS NULL
+AND EXISTS (
+SELECT 1
+FROM categories
+WHERE categories.id = $2
+AND categories.clerk_user_id = $4
+AND categories.deleted_at IS NULL
+)
 RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id
 `
 

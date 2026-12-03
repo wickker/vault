@@ -102,11 +102,19 @@ func gracefulShutdown(server *http.Server) {
 }
 
 func errorHandler(c *gin.Context, err error, statusCode int) {
-	log.Err(err).Msgf("Error occurred on request %s %s", c.Request.Method, c.Request.URL.Path)
+	logger := log.Logger
+	if l, ok := c.Get("logger"); ok {
+		if rl, ok := l.(zerolog.Logger); ok {
+			logger = rl
+		}
+	}
+	logger.Err(err).Str("method", c.Request.Method).Msg("Error occurred on request.")
 
-	c.JSON(statusCode, openapi.Error{
-		Message: err.Error(),
-	})
+	message := err.Error()
+	if statusCode >= http.StatusInternalServerError {
+		message = "internal error"
+	}
+	c.JSON(statusCode, openapi.Error{Message: message})
 }
 
 func loadEnv() config.EnvConfig {

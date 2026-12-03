@@ -5,7 +5,13 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"io"
+)
+
+var (
+	errCipherTextLength = errors.New("cipher text is not a whole number of blocks after the IV")
+	errPadding          = errors.New("invalid PKCS#7 padding")
 )
 
 // Encrypt data using AES (CBC mode)
@@ -44,6 +50,10 @@ func Decrypt(encryptedData string, key []byte) (string, error) {
 		return "", err
 	}
 
+	if len(data) < 2*aes.BlockSize || len(data)%aes.BlockSize != 0 {
+		return "", errCipherTextLength
+	}
+
 	// Extract the IV from the encrypted data (first block)
 	iv := data[:aes.BlockSize]
 	cipherText := data[aes.BlockSize:]
@@ -59,8 +69,10 @@ func Decrypt(encryptedData string, key []byte) (string, error) {
 	plainText := make([]byte, len(cipherText))
 	mode.CryptBlocks(plainText, cipherText)
 
-	// Unpad the decrypted data
-	plainText = unpad(plainText)
+	plainText, err = unpad(plainText)
+	if err != nil {
+		return "", err
+	}
 
 	return string(plainText), nil
 }
@@ -75,8 +87,15 @@ func pad(data []byte, blockSize int) []byte {
 	return append(data, paddingText...)
 }
 
-// Function to remove padding from the decrypted plaintext
-func unpad(data []byte) []byte {
+func unpad(data []byte) ([]byte, error) {
 	padding := int(data[len(data)-1])
-	return data[:len(data)-padding]
+	if padding == 0 || padding > aes.BlockSize {
+		return nil, errPadding
+	}
+	for _, b := range data[len(data)-padding:] {
+		if int(b) != padding {
+			return nil, errPadding
+		}
+	}
+	return data[:len(data)-padding], nil
 }

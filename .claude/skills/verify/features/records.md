@@ -28,11 +28,14 @@ Steps:
 - **Check encryption at rest.** Run `docker exec vault-verify-pg psql -U vault -d vault -tAc "select value from records where id=<id>"`. The output is a hex string that does not contain `hunter2-verify`.
 - **Update.** Run `scripts/api.sh a good PUT /records/<id> '{"name":"password","value":"new-verify"}'`. The status is `200`. A read shows `new-verify`. In the database, the value changed and is still ciphertext.
 - **Delete.** Run `scripts/api.sh a good DELETE /records/<id>`. The status is `204`. A read no longer shows the record. In the database, `deleted_at` is set.
+- **Delete again.** Run the same `DELETE` a second time. The status is `404` and the body is `{"message":"not found"}`.
 - **Check the log.** Run `grep -c -e hunter2-verify -e new-verify <evidence>/server.log`. The output is `0`.
 
 ## Gotchas
 
 - Use a value that ends in `-verify`. A common word could match other text in the log or the database.
-- The handler logs the request only when encryption fails, in the `[Request: %+v]` line. A clean log after a successful call does not prove that this leak is fixed. Read the code change as well.
+- Handlers log fields such as `user_id`, `item_id` and `record_id`, never a request or a value. `services/records_test.go` checks that the failure paths log `user_id` and not the value. A clean log after a successful call proves little, so the live check is `grep -c` on `server.log` plus `user_id` on its lines.
 - Each run uses a new test encryption key. Ciphertext from one run cannot be decrypted in the next run.
+- A stored value that is not valid ciphertext (not hex, too short, not a whole number of blocks, or bad padding) makes `GET /records` return `500` for that item. The server keeps running.
 - Today the server decrypts every value with one shared key. When encryption moves to the frontend, `value` becomes ciphertext that the frontend sends, and the "Read" step changes.
+- A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.
