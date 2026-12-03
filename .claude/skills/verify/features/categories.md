@@ -8,6 +8,7 @@ A user groups items into categories. Each category has a name and a color. The u
 - `cat-list`: List the user's categories.
 - `cat-update`: Change the name or the color.
 - `cat-delete`: Soft-delete a category that has no items.
+- `cat-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A request without `enc_version` is version 1. Every response carries the row's `enc_version`.
 
 ## How to get to it (user POV)
 
@@ -31,4 +32,5 @@ Steps:
 ## Gotchas
 
 - A category that still has items cannot be deleted. The API returns 409 with `"category still has items associated with it"`. Delete or move the items first.
-- A name is `VARCHAR(255) COLLATE "unicode"`. An empty name fails the OpenAPI validation with 400 before any handler runs.
+- A name is `TEXT COLLATE "unicode"`. A version 1 name over 255 characters breaks a check constraint and gets 500, as the old `VARCHAR(255)` did. A version 2 name has no limit. An empty name fails the OpenAPI validation with 400 before any handler runs.
+- `journeys/client-encrypted.sh` drives version 2 categories, items, and records together. A `PUT` sets the row's `enc_version` to the one it sends.

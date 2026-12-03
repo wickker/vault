@@ -12,23 +12,29 @@ import (
 )
 
 const createItem = `-- name: CreateItem :one
-INSERT INTO items (name, clerk_user_id, category_id)
-SELECT $1::text, $2::text, categories.id
+INSERT INTO items (name, clerk_user_id, category_id, enc_version)
+SELECT $1::text, $2::text, categories.id, $3::smallint
 FROM categories
-WHERE categories.id = $3
+WHERE categories.id = $4
 AND categories.clerk_user_id = $2
 AND categories.deleted_at IS NULL
-RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id
+RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id, enc_version
 `
 
 type CreateItemParams struct {
 	Name        string
 	ClerkUserID string
+	EncVersion  int16
 	CategoryID  int32
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
-	row := q.db.QueryRow(ctx, createItem, arg.Name, arg.ClerkUserID, arg.CategoryID)
+	row := q.db.QueryRow(ctx, createItem,
+		arg.Name,
+		arg.ClerkUserID,
+		arg.EncVersion,
+		arg.CategoryID,
+	)
 	var i Item
 	err := row.Scan(
 		&i.ID,
@@ -38,6 +44,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.CategoryID,
+		&i.EncVersion,
 	)
 	return i, err
 }
@@ -48,7 +55,7 @@ SET deleted_at = NOW()
 WHERE id = $1
 AND clerk_user_id = $2
 AND deleted_at IS NULL
-RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id
+RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id, enc_version
 `
 
 type DeleteItemParams struct {
@@ -67,12 +74,13 @@ func (q *Queries) DeleteItem(ctx context.Context, arg DeleteItemParams) (Item, e
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.CategoryID,
+		&i.EncVersion,
 	)
 	return i, err
 }
 
 const getItem = `-- name: GetItem :one
-SELECT id, name
+SELECT id, name, enc_version
 FROM items
 WHERE id = $1
 AND clerk_user_id = $2
@@ -85,14 +93,15 @@ type GetItemParams struct {
 }
 
 type GetItemRow struct {
-	ID   int32
-	Name string
+	ID         int32
+	Name       string
+	EncVersion int16
 }
 
 func (q *Queries) GetItem(ctx context.Context, arg GetItemParams) (GetItemRow, error) {
 	row := q.db.QueryRow(ctx, getItem, arg.ID, arg.ClerkUserID)
 	var i GetItemRow
-	err := row.Scan(&i.ID, &i.Name)
+	err := row.Scan(&i.ID, &i.Name, &i.EncVersion)
 	return i, err
 }
 
@@ -130,10 +139,10 @@ func (q *Queries) ListItemsByCategory(ctx context.Context, arg ListItemsByCatego
 }
 
 const listItemsByUser = `-- name: ListItemsByUser :many
-SELECT id, name, created_at, category_id
+SELECT id, name, created_at, category_id, enc_version
 FROM items
 WHERE clerk_user_id = $1
-AND (name ILIKE $2 OR $2 IS NULL)
+AND (name ILIKE $2 OR $2 IS NULL OR enc_version = 2)
 AND (category_id = $3 OR $3 IS NULL)
 AND deleted_at IS NULL
 ORDER BY
@@ -163,6 +172,7 @@ type ListItemsByUserRow struct {
 	Name       string
 	CreatedAt  pgtype.Timestamp
 	CategoryID pgtype.Int4
+	EncVersion int16
 }
 
 func (q *Queries) ListItemsByUser(ctx context.Context, arg ListItemsByUserParams) ([]ListItemsByUserRow, error) {
@@ -184,6 +194,7 @@ func (q *Queries) ListItemsByUser(ctx context.Context, arg ListItemsByUserParams
 			&i.Name,
 			&i.CreatedAt,
 			&i.CategoryID,
+			&i.EncVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -198,7 +209,8 @@ func (q *Queries) ListItemsByUser(ctx context.Context, arg ListItemsByUserParams
 const updateItem = `-- name: UpdateItem :one
 UPDATE items
 SET name = $1,
-category_id = $2
+category_id = $2,
+enc_version = $5
 WHERE items.id = $3
 AND items.clerk_user_id = $4
 AND items.deleted_at IS NULL
@@ -209,7 +221,7 @@ WHERE categories.id = $2
 AND categories.clerk_user_id = $4
 AND categories.deleted_at IS NULL
 )
-RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id
+RETURNING id, name, clerk_user_id, created_at, updated_at, deleted_at, category_id, enc_version
 `
 
 type UpdateItemParams struct {
@@ -217,6 +229,7 @@ type UpdateItemParams struct {
 	CategoryID  pgtype.Int4
 	ID          int32
 	ClerkUserID string
+	EncVersion  int16
 }
 
 func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, error) {
@@ -225,6 +238,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		arg.CategoryID,
 		arg.ID,
 		arg.ClerkUserID,
+		arg.EncVersion,
 	)
 	var i Item
 	err := row.Scan(
@@ -235,6 +249,7 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (Item, e
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.CategoryID,
+		&i.EncVersion,
 	)
 	return i, err
 }

@@ -10,19 +10,25 @@ import (
 )
 
 const createRecord = `-- name: CreateRecord :one
-INSERT INTO records (name, value, item_id)
-VALUES ($1, $2, $3)
-RETURNING id, name, value, item_id, created_at, updated_at, deleted_at
+INSERT INTO records (name, value, item_id, enc_version)
+VALUES ($1, $2, $3, $4)
+RETURNING id, name, value, item_id, created_at, updated_at, deleted_at, enc_version
 `
 
 type CreateRecordParams struct {
-	Name   string
-	Value  string
-	ItemID int32
+	Name       string
+	Value      string
+	ItemID     int32
+	EncVersion int16
 }
 
 func (q *Queries) CreateRecord(ctx context.Context, arg CreateRecordParams) (Record, error) {
-	row := q.db.QueryRow(ctx, createRecord, arg.Name, arg.Value, arg.ItemID)
+	row := q.db.QueryRow(ctx, createRecord,
+		arg.Name,
+		arg.Value,
+		arg.ItemID,
+		arg.EncVersion,
+	)
 	var i Record
 	err := row.Scan(
 		&i.ID,
@@ -32,6 +38,7 @@ func (q *Queries) CreateRecord(ctx context.Context, arg CreateRecordParams) (Rec
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EncVersion,
 	)
 	return i, err
 }
@@ -44,7 +51,7 @@ WHERE records.item_id = items.id
 AND records.id = $1
 AND items.clerk_user_id = $2
 AND records.deleted_at IS NULL
-RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at
+RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at, records.enc_version
 `
 
 type DeleteRecordParams struct {
@@ -63,6 +70,7 @@ func (q *Queries) DeleteRecord(ctx context.Context, arg DeleteRecordParams) (Rec
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EncVersion,
 	)
 	return i, err
 }
@@ -75,7 +83,7 @@ WHERE records.item_id = items.id
 AND records.item_id = $1
 AND items.clerk_user_id = $2
 AND records.deleted_at IS NULL
-RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at
+RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at, records.enc_version
 `
 
 type DeleteRecordsParams struct {
@@ -100,6 +108,7 @@ func (q *Queries) DeleteRecords(ctx context.Context, arg DeleteRecordsParams) ([
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.EncVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -112,7 +121,7 @@ func (q *Queries) DeleteRecords(ctx context.Context, arg DeleteRecordsParams) ([
 }
 
 const listRecordsByItemId = `-- name: ListRecordsByItemId :many
-SELECT records.id, records.name, records.value
+SELECT records.id, records.name, records.value, records.enc_version
 FROM records
 INNER JOIN items ON items.id = records.item_id
 WHERE records.item_id = $1
@@ -127,9 +136,10 @@ type ListRecordsByItemIdParams struct {
 }
 
 type ListRecordsByItemIdRow struct {
-	ID    int32
-	Name  string
-	Value string
+	ID         int32
+	Name       string
+	Value      string
+	EncVersion int16
 }
 
 func (q *Queries) ListRecordsByItemId(ctx context.Context, arg ListRecordsByItemIdParams) ([]ListRecordsByItemIdRow, error) {
@@ -141,7 +151,12 @@ func (q *Queries) ListRecordsByItemId(ctx context.Context, arg ListRecordsByItem
 	var items []ListRecordsByItemIdRow
 	for rows.Next() {
 		var i ListRecordsByItemIdRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Value); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Value,
+			&i.EncVersion,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -154,14 +169,14 @@ func (q *Queries) ListRecordsByItemId(ctx context.Context, arg ListRecordsByItem
 
 const updateRecord = `-- name: UpdateRecord :one
 UPDATE records
-SET name = $1, value = $2
+SET name = $1, value = $2, enc_version = $5
 FROM items
 WHERE records.item_id = items.id
 AND records.id = $3
 AND items.clerk_user_id = $4
 AND records.deleted_at IS NULL
 AND items.deleted_at IS NULL
-RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at
+RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at, records.enc_version
 `
 
 type UpdateRecordParams struct {
@@ -169,6 +184,7 @@ type UpdateRecordParams struct {
 	Value       string
 	ID          int32
 	ClerkUserID string
+	EncVersion  int16
 }
 
 func (q *Queries) UpdateRecord(ctx context.Context, arg UpdateRecordParams) (Record, error) {
@@ -177,6 +193,7 @@ func (q *Queries) UpdateRecord(ctx context.Context, arg UpdateRecordParams) (Rec
 		arg.Value,
 		arg.ID,
 		arg.ClerkUserID,
+		arg.EncVersion,
 	)
 	var i Record
 	err := row.Scan(
@@ -187,6 +204,7 @@ func (q *Queries) UpdateRecord(ctx context.Context, arg UpdateRecordParams) (Rec
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EncVersion,
 	)
 	return i, err
 }

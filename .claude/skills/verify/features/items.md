@@ -9,6 +9,7 @@ An item is one entry in the vault, such as "Gmail". It belongs to a category and
 - `item-search`: `search_phrase` matches any part of the name and ignores case.
 - `item-update`: Change the name or the category. The new category must be the caller's own and not deleted.
 - `item-delete`: Soft-delete the item and all of its records in one transaction.
+- `item-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A request without `enc_version` is version 1. Every response carries the row's `enc_version`.
 
 ## How to get to it (user POV)
 
@@ -35,5 +36,6 @@ Steps:
 - `order_by` is required. A call without it gets 400 from the OpenAPI validation. That is not a bug in the handler.
 - A `category_id` that is deleted, does not exist, or belongs to another user gets `404 {"message":"not found"}` on create and update. The insert and the update select the category in SQL, so no row means 404.
 - `utils.Number.ToPgInt4` treats a `category_id` of 0 as no category.
-- Search runs `ILIKE '%phrase%'` on plaintext names in SQL. When names become encrypted, search moves to the frontend. Update this file then.
+- Search runs `ILIKE '%phrase%'` on version 1 names in SQL. Version 2 items always pass the search, because the server cannot read their names, so the frontend filters them. `order_by=name_*` sorts version 2 names by their ciphertext, so the frontend sorts them too. `category_id` still filters in SQL for both versions.
+- A version 1 name over 255 characters gets 500 from a check constraint. A version 2 name has no limit.
 - A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.

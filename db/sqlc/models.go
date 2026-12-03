@@ -16,6 +16,7 @@ type Category struct {
 	CreatedAt   pgtype.Timestamp
 	UpdatedAt   pgtype.Timestamp
 	DeletedAt   pgtype.Timestamp
+	EncVersion  int16
 }
 
 type Item struct {
@@ -26,16 +27,18 @@ type Item struct {
 	UpdatedAt   pgtype.Timestamp
 	DeletedAt   pgtype.Timestamp
 	CategoryID  pgtype.Int4
+	EncVersion  int16
 }
 
 type Record struct {
-	ID        int32
-	Name      string
-	Value     string
-	ItemID    int32
-	CreatedAt pgtype.Timestamp
-	UpdatedAt pgtype.Timestamp
-	DeletedAt pgtype.Timestamp
+	ID         int32
+	Name       string
+	Value      string
+	ItemID     int32
+	CreatedAt  pgtype.Timestamp
+	UpdatedAt  pgtype.Timestamp
+	DeletedAt  pgtype.Timestamp
+	EncVersion int16
 }
 
 type UserKey struct {

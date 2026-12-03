@@ -9,7 +9,7 @@ AND records.deleted_at IS NULL
 RETURNING records.*;
 
 -- name: ListRecordsByItemId :many
-SELECT records.id, records.name, records.value
+SELECT records.id, records.name, records.value, records.enc_version
 FROM records
 INNER JOIN items ON items.id = records.item_id
 WHERE records.item_id = $1
@@ -18,13 +18,13 @@ AND records.deleted_at IS NULL
 ORDER BY records.name;
 
 -- name: CreateRecord :one
-INSERT INTO records (name, value, item_id)
-VALUES ($1, $2, $3)
+INSERT INTO records (name, value, item_id, enc_version)
+VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: UpdateRecord :one
 UPDATE records
-SET name = $1, value = $2
+SET name = $1, value = $2, enc_version = $5
 FROM items
 WHERE records.item_id = items.id
 AND records.id = $3
