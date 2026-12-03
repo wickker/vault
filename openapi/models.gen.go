@@ -31,13 +31,13 @@ const (
 type Category struct {
 	Color string `json:"color"`
 
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion EncVersion `json:"enc_version"`
 	Id         int32      `json:"id"`
 	Name       string     `json:"name"`
 }
 
-// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 type EncVersion int32
 
 // Error defines model for Error.
@@ -50,7 +50,7 @@ type Item struct {
 	CategoryId int32  `json:"category_id"`
 	CreatedAt  string `json:"created_at"`
 
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion EncVersion `json:"enc_version"`
 	Id         int32      `json:"id"`
 	Name       string     `json:"name"`
@@ -88,9 +88,17 @@ type KeyBundle struct {
 // KeyBundleVersion defines model for KeyBundle.Version.
 type KeyBundleVersion int32
 
+// MigrationStatus The caller's live version 1 rows, which the browser still has to re-encrypt as version 2. Soft-deleted rows do not count.
+type MigrationStatus struct {
+	Categories int32 `json:"categories"`
+	Items      int32 `json:"items"`
+	Records    int32 `json:"records"`
+	Total      int32 `json:"total"`
+}
+
 // Record defines model for Record.
 type Record struct {
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion EncVersion `json:"enc_version"`
 	Id         int32      `json:"id"`
 	Name       string     `json:"name"`
@@ -104,7 +112,7 @@ type WrappedKey = []byte
 type CreateCategoryJSONBody struct {
 	Color string `json:"color"`
 
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion *EncVersion `json:"enc_version,omitempty"`
 	Name       string      `json:"name"`
 }
@@ -113,7 +121,7 @@ type CreateCategoryJSONBody struct {
 type UpdateCategoryJSONBody struct {
 	Color string `json:"color"`
 
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion *EncVersion `json:"enc_version,omitempty"`
 	Name       string      `json:"name"`
 }
@@ -133,7 +141,7 @@ type GetItemsParamsOrderBy string
 type CreateItemJSONBody struct {
 	CategoryId int32 `json:"category_id"`
 
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion *EncVersion `json:"enc_version,omitempty"`
 	Name       string      `json:"name"`
 }
@@ -142,7 +150,7 @@ type CreateItemJSONBody struct {
 type UpdateItemJSONBody struct {
 	CategoryId int32 `json:"category_id"`
 
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion *EncVersion `json:"enc_version,omitempty"`
 	Name       string      `json:"name"`
 }
@@ -165,7 +173,7 @@ type GetRecordsByItemParams struct {
 
 // CreateRecordJSONBody defines parameters for CreateRecord.
 type CreateRecordJSONBody struct {
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion *EncVersion `json:"enc_version,omitempty"`
 	ItemId     int32       `json:"item_id"`
 	Name       string      `json:"name"`
@@ -174,7 +182,7 @@ type CreateRecordJSONBody struct {
 
 // UpdateRecordJSONBody defines parameters for UpdateRecord.
 type UpdateRecordJSONBody struct {
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion *EncVersion `json:"enc_version,omitempty"`
 	Name       string      `json:"name"`
 	Value      string      `json:"value"`

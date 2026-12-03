@@ -45,11 +45,21 @@ func (v *VaultService) CreateCategory(ctx context.Context, request openapi.Creat
 	}
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
+	version := encVersion(request.Body.EncVersion)
+	blocked, err := v.writeBlocked(ctx, user.ID, version)
+	if err != nil {
+		logger.Err(err).Msg("Unable to check key bundle.")
+		return openapi.CreateCategory5XXJSONResponse(serverError(ctx)), nil
+	}
+	if blocked {
+		return openapi.CreateCategory4XXJSONResponse(conflict(staleClientMessage)), nil
+	}
+
 	category, err := v.queries.CreateCategory(ctx, sqlc.CreateCategoryParams{
 		Name:        request.Body.Name,
 		Color:       request.Body.Color,
 		ClerkUserID: user.ID,
-		EncVersion:  int16(encVersion(request.Body.EncVersion)),
+		EncVersion:  int16(version),
 	})
 	if err != nil {
 		logger.Err(err).Msg("Unable to create category.")
@@ -114,12 +124,22 @@ func (v *VaultService) UpdateCategory(ctx context.Context, request openapi.Updat
 	}
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
+	version := encVersion(request.Body.EncVersion)
+	blocked, err := v.writeBlocked(ctx, user.ID, version)
+	if err != nil {
+		logger.Err(err).Msg("Unable to check key bundle.")
+		return openapi.UpdateCategory5XXJSONResponse(serverError(ctx)), nil
+	}
+	if blocked {
+		return openapi.UpdateCategory4XXJSONResponse(conflict(staleClientMessage)), nil
+	}
+
 	category, err := v.queries.UpdateCategory(ctx, sqlc.UpdateCategoryParams{
 		ID:          request.CategoryId,
 		Name:        request.Body.Name,
 		Color:       request.Body.Color,
 		ClerkUserID: user.ID,
-		EncVersion:  int16(encVersion(request.Body.EncVersion)),
+		EncVersion:  int16(version),
 	})
 	if err != nil {
 		logger.Err(err).Int32("category_id", request.CategoryId).Msg("Unable to update category.")

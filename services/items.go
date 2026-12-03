@@ -56,11 +56,21 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 	}
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
+	version := encVersion(request.Body.EncVersion)
+	blocked, err := v.writeBlocked(ctx, user.ID, version)
+	if err != nil {
+		logger.Err(err).Msg("Unable to check key bundle.")
+		return openapi.CreateItem5XXJSONResponse(serverError(ctx)), nil
+	}
+	if blocked {
+		return openapi.CreateItem4XXJSONResponse(conflict(staleClientMessage)), nil
+	}
+
 	item, err := v.queries.CreateItem(ctx, sqlc.CreateItemParams{
 		Name:        request.Body.Name,
 		ClerkUserID: user.ID,
 		CategoryID:  request.Body.CategoryId,
-		EncVersion:  int16(encVersion(request.Body.EncVersion)),
+		EncVersion:  int16(version),
 	})
 	if err != nil {
 		logger.Err(err).Int32("category_id", request.Body.CategoryId).Msg("Unable to create item.")
@@ -135,6 +145,16 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 	}
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
+	version := encVersion(request.Body.EncVersion)
+	blocked, err := v.writeBlocked(ctx, user.ID, version)
+	if err != nil {
+		logger.Err(err).Msg("Unable to check key bundle.")
+		return openapi.UpdateItem5XXJSONResponse(serverError(ctx)), nil
+	}
+	if blocked {
+		return openapi.UpdateItem4XXJSONResponse(conflict(staleClientMessage)), nil
+	}
+
 	item, err := v.queries.UpdateItem(ctx, sqlc.UpdateItemParams{
 		ID:          request.ItemId,
 		Name:        request.Body.Name,
@@ -143,7 +163,7 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 			Int32: request.Body.CategoryId,
 			Valid: true,
 		},
-		EncVersion: int16(encVersion(request.Body.EncVersion)),
+		EncVersion: int16(version),
 	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to update item.")
