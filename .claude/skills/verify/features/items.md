@@ -39,3 +39,4 @@ Steps:
 - Search runs `ILIKE '%phrase%'` on version 1 names in SQL. Version 2 items always pass the search, because the server cannot read their names, so the frontend filters them. `order_by=name_*` sorts version 2 names by their ciphertext, so the frontend sorts them too. `category_id` still filters in SQL for both versions.
 - A version 1 name over 255 characters gets 500 from a check constraint. A version 2 name has no limit.
 - A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.
+- A user who has a key bundle gets `409` on a version 1 create or update of items. A write without `enc_version` counts as version 1. See [Migration](./migration.md).

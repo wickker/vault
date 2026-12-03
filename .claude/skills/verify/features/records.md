@@ -44,3 +44,4 @@ The steps above send no `enc_version`, so they drive version 1, and every respon
 - Each row has its own `enc_version`. A version 2 record can sit under a version 1 item, and `GET /records` returns the item's `enc_version` beside its name.
 - Records sort by `name` in SQL. Version 2 names sort by ciphertext, so the frontend sorts them.
 - A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.
+- A user who has a key bundle gets `409` on a version 1 create or update of records. A write without `enc_version` counts as version 1. See [Migration](./migration.md).
