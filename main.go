@@ -44,7 +44,7 @@ func main() {
 
 	router := setupGin(envCfg)
 
-	protectedRoutes := router.Group("protected", ginmiddleware.OapiRequestValidator(getSwagger()))
+	protectedRoutes := router.Group("protected", middleware.Auth(envCfg.FrontendOrigins), ginmiddleware.OapiRequestValidator(getSwagger()))
 	vaultService := services.NewVaultService(queries, pool, envCfg.EncryptionKey)
 	vaultHandler := openapi.NewStrictHandler(vaultService, nil)
 	openapi.RegisterHandlersWithOptions(protectedRoutes, vaultHandler, openapi.GinServerOptions{
@@ -78,7 +78,6 @@ func setupGin(envCfg config.EnvConfig) *gin.Engine {
 	r := gin.Default()
 	r.Use(middleware.Cors(envCfg))
 	r.Use(middleware.RequestID())
-	r.Use(middleware.Auth(envCfg.FrontendOrigins))
 
 	r.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, "Vault is up!")

@@ -37,7 +37,7 @@ Then run `go build ./...` to check the services still satisfy the interface.
 
 ## Env
 
-`.env` is gitignored. It holds `ENV`, `CLERK_SECRET_KEY`, `DATABASE_URL`, `FRONTEND_ORIGINS`, `ENCRYPTION_KEY`. Never print or commit their values. Auth checks the JWT's `azp` claim against `FRONTEND_ORIGINS`.
+`.env` is gitignored. It holds `ENV`, `CLERK_SECRET_KEY`, `DATABASE_URL`, `FRONTEND_ORIGINS`, `ENCRYPTION_KEY`. Never print or commit their values. `FRONTEND_ORIGINS` is a comma-separated list. Auth accepts a JWT only when its `azp` claim equals one entry exactly.
 
 ## Run
 
