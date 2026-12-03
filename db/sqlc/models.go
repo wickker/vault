@@ -37,3 +37,14 @@ type Record struct {
 	UpdatedAt pgtype.Timestamp
 	DeletedAt pgtype.Timestamp
 }
+
+type UserKey struct {
+	ClerkUserID        string
+	Version            int16
+	KdfParams          []byte
+	KdfSalt            []byte
+	WrappedKeyPassword []byte
+	WrappedKeyRecovery []byte
+	CreatedAt          pgtype.Timestamp
+	UpdatedAt          pgtype.Timestamp
+}

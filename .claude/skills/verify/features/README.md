@@ -36,3 +36,4 @@ Each feature file starts with a title and one paragraph about what the user sees
 - [Categories](./categories.md) covers create, list, update, and delete.
 - [Items](./items.md) covers create, list with search, filter, and sort, update, and delete. Deleting an item also deletes its records.
 - [Records](./records.md) covers the secrets: create, read, update, delete, and encryption at rest.
+- [Key bundle](./keys.md) covers storing and reading the wrapped vault keys, and the bundle format that the frontend must send.
