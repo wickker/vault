@@ -43,6 +43,7 @@ paths:
                 color:
                   type: string
                   minLength: 1
+                  maxLength: 30
                 enc_version:
                   $ref: "#/components/schemas/EncVersion"
               required:
@@ -115,6 +116,7 @@ paths:
                 color:
                   type: string
                   minLength: 1
+                  maxLength: 30
                 enc_version:
                   $ref: "#/components/schemas/EncVersion"
               required:
