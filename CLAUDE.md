@@ -53,3 +53,12 @@ Prove each backend change with the `verify` skill in `.claude/skills/verify/SKIL
 - `.github/scripts/check-docs.sh` runs on every PR. Run it locally before you push. When it names a doc, update that doc in the same PR. Add `Docs: none, <reason>` to the PR description only when the doc is still correct.
 - When a change makes a verify journey pass or fail differently, update the matching feature file and the "Known baseline" in `SKILL.md` in the same PR.
 - At the end of each phase of a multi-PR plan, run `/maintain-verification-skill` and land its fixes as their own PR.
+
+## Plans and design files
+
+Vault is one system in two repos: this one and `../vaultfrontend`. Each repo's `.claude/settings.json` adds the other repo and the design folder to the session, so they show in the file pane.
+
+- Plans are Markdown in `docs/plans/`, committed. A plan that touches only the frontend goes in `vaultfrontend/docs/plans/`. A plan that touches the backend, alone or with the frontend, goes in `vault/docs/plans/`. `.gitignore` keeps every file but `.md` out of `docs/`.
+- A plan's HTML lives in Brain, not in either repo: `../../../Wiki/Personal/Projects/Vault/` from the repo root. `<plan>` below is the plan's file name without `.md`.
+  - `<plan>-explainer.html`: the architecture, a sequence diagram per flow, and a summary and diagram of the database changes. No UI screens.
+  - `<plan>-hifis.html`: every new or changed screen at 390x844, drawn with the app's own tokens, with its empty, filled, error, loading and success states. New screens keep the app's existing standards, which the file's Standards section lists (for example, input errors sit in a fixed-height slot, so they never shift the layout).

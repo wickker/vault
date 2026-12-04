@@ -1,5 +1,8 @@
 {
   "env": {
     "PSTACK_SESSION_HOOK": "on"
+  },
+  "permissions": {
+    "additionalDirectories": ["../vaultfrontend", "../../../Wiki/Personal/Projects/Vault"]
   }
 }
