@@ -70,6 +70,21 @@ func (q *Queries) GetUserKeys(ctx context.Context, clerkUserID string) (UserKey,
 	return i, err
 }
 
+const hasUserKeys = `-- name: HasUserKeys :one
+SELECT EXISTS (
+SELECT 1
+FROM user_keys
+WHERE clerk_user_id = $1
+)
+`
+
+func (q *Queries) HasUserKeys(ctx context.Context, clerkUserID string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasUserKeys, clerkUserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const updatePasswordKey = `-- name: UpdatePasswordKey :one
 UPDATE user_keys
 SET kdf_params = $1,

@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Drive the Vault Go API the way its React frontend does, against a throwaway Postgres and real Clerk dev-instance tokens, and capture evidence. Use it to prove a backend change works before you call it done or open a PR. It covers the azp check, cross-user isolation, CRUD on categories, items and records, encryption at rest, browser-encrypted (version 2) rows, and the wrapped key bundle.
+description: Drive the Vault Go API the way its React frontend does, against a throwaway Postgres and real Clerk dev-instance tokens, and capture evidence. Use it to prove a backend change works before you call it done or open a PR. It covers the azp check, cross-user isolation, CRUD on categories, items and records, encryption at rest, browser-encrypted (version 2) rows, the wrapped key bundle, and the version 1 write block with `GET /migration/status`.
 ---
 
 # Verify Vault
@@ -86,16 +86,17 @@ $S/api.sh none - GET /categories
 
 The syntax is `api.sh <a|b|none> <variant> METHOD PATH [JSON]`. It prints the status code and the body on one line, for example `201 {"color":"#fff","id":1,"name":"c"}`. It also adds the call to `<evidence>/calls.log`. With `none`, the call has no `Authorization` header. `PATH` is the path from `openapi/openapi.yaml` without the `/protected` prefix. That file lists every route and its parameters.
 
-Four journeys run a full scenario. Each one writes its own evidence file and exits with 0 when every case passes:
+Five journeys run a full scenario. Each one writes its own evidence file and exits with 0 when every case passes:
 
 ```bash
 $S/journeys/auth.sh
 $S/journeys/cross-user.sh
-$S/journeys/keys.sh
 $S/journeys/client-encrypted.sh
+$S/journeys/migration.sh
+$S/journeys/keys.sh
 ```
 
-`auth.sh` sends each token variant and checks the status code. `cross-user.sh` has user B try to read and change user A's data. `keys.sh` creates, reads, and replaces key bundles as both users and compares the stored bytes with the sent ones. It needs a new database. `client-encrypted.sh` creates version 2 categories, items, and records with random base64 names and values, and compares each stored row with the sent bytes.
+`auth.sh` sends each token variant and checks the status code. `cross-user.sh` has user B try to read and change user A's data. `keys.sh` creates, reads, and replaces key bundles as both users and compares the stored bytes with the sent ones. It needs a new database, so run it last: it leaves a bundle for each user, and a user with a bundle gets 409 on version 1 writes. `client-encrypted.sh` creates version 2 categories, items, and records with random base64 names and values, and compares each stored row with the sent bytes. `migration.sh` shows that a user with a bundle gets 409 on version 1 writes and 201 on version 2, that a user without one is unchanged, and that `GET /migration/status` counts only the caller's live version 1 rows and drops as rows are rewritten. It removes both users' bundles when it starts and ends, so run it before `keys.sh`.
 
 To check side effects, query the database. Record values must be ciphertext, and deletes must set `deleted_at`:
 
@@ -136,9 +137,10 @@ The Clerk test users stay, because the next run uses them again. To delete them,
 
 Keep this section true. A PR that changes the result of a journey also updates this section. `.github/scripts/check-docs.sh` asks for that update when a PR changes the auth code, a service, or a schema.
 
-These results are from 2026-12-03, on `release/security-redesign` after PRs 1 to 5 of the security plan. The `keys.sh` result is from PR 7. The `client-encrypted.sh` result is from PR 8.
+These results are from 2026-12-03, on `release/security-redesign` after PRs 1 to 5 of the security plan. The `keys.sh` result is from PR 7. The `client-encrypted.sh` result is from PR 8. The `migration.sh` result is from PR 13.
 
 - `journeys/auth.sh` passes. Tokens with no `azp`, `azp=http://localhost` or `azp=https://evil.example` get 401.
 - `journeys/cross-user.sh` passes. Every call by user B on user A's IDs gets `404 {"message":"not found"}`, and A's data is unchanged.
 - `journeys/keys.sh` passes. Each user's `user_keys` row equals the bytes that user sent, a second `POST /keys` gets 409, and user B gets 404 on `GET /keys` and `PUT /keys/password` until B creates a bundle.
-- `journeys/client-encrypted.sh` passes. Each version 2 name and value in the database equals the sent string byte for byte, reads return it unchanged, `search_phrase` returns version 2 items whatever the phrase, and a version 1 name over 255 characters still gets 500.
+- `journeys/client-encrypted.sh` passes. Each version 2 name and value in the database equals the sent string byte for byte, reads return it unchanged, `search_phrase` returns version 2 items whatever the phrase, and a version 1 name over 255 characters still gets 500. It runs before `keys.sh`, because version 1 writes fail once a user has a bundle.
+- `journeys/migration.sh` passes. After A creates a bundle, version 1 creates and updates of categories, items and records get `409 {"message":"This version of Vault is out of date. Reload the app."}` and change no row, version 2 ones get 201 and 200, B without a bundle still writes version 1, and `GET /migration/status` equals the database's own count of the caller's live version 1 rows after every step.

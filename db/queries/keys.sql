@@ -16,3 +16,11 @@ kdf_salt = $2,
 wrapped_key_password = $3
 WHERE clerk_user_id = $4
 RETURNING *;
+
+
+-- name: HasUserKeys :one
+SELECT EXISTS (
+SELECT 1
+FROM user_keys
+WHERE clerk_user_id = $1
+);

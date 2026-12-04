@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/clerk/clerk-sdk-go/v2"
@@ -20,6 +21,7 @@ type fakeDB struct {
 	userID    string
 	okQueries int
 	failErr   error
+	hasKeys   bool
 	calls     int
 }
 
@@ -31,7 +33,10 @@ func (f *fakeDB) Query(context.Context, string, ...interface{}) (pgx.Rows, error
 	return emptyRows{}, nil
 }
 
-func (f *fakeDB) QueryRow(context.Context, string, ...interface{}) pgx.Row {
+func (f *fakeDB) QueryRow(_ context.Context, sql string, _ ...interface{}) pgx.Row {
+	if strings.Contains(sql, "FROM user_keys") {
+		return fakeRow{hasKeys: f.hasKeys}
+	}
 	f.calls++
 	if f.calls <= f.okQueries {
 		return fakeRow{userID: f.userID}
@@ -55,8 +60,9 @@ func (emptyRows) RawValues() [][]byte                          { return nil }
 func (emptyRows) Conn() *pgx.Conn                              { return nil }
 
 type fakeRow struct {
-	userID string
-	err    error
+	userID  string
+	hasKeys bool
+	err     error
 }
 
 func (r fakeRow) Scan(dest ...any) error {
@@ -65,6 +71,8 @@ func (r fakeRow) Scan(dest ...any) error {
 	}
 	for _, d := range dest {
 		switch p := d.(type) {
+		case *bool:
+			*p = r.hasKeys
 		case *int32:
 			*p = 1
 		case *string:

@@ -57,6 +57,9 @@ type ServerInterface interface {
 	// (PUT /keys/password)
 	UpdatePasswordKey(c *gin.Context)
 
+	// (GET /migration/status)
+	GetMigrationStatus(c *gin.Context)
+
 	// (GET /records)
 	GetRecordsByItem(c *gin.Context, params GetRecordsByItemParams)
 
@@ -302,6 +305,19 @@ func (siw *ServerInterfaceWrapper) UpdatePasswordKey(c *gin.Context) {
 	siw.Handler.UpdatePasswordKey(c)
 }
 
+// GetMigrationStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetMigrationStatus(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetMigrationStatus(c)
+}
+
 // GetRecordsByItem operation middleware
 func (siw *ServerInterfaceWrapper) GetRecordsByItem(c *gin.Context) {
 
@@ -434,6 +450,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/keys", wrapper.GetKeys)
 	router.POST(options.BaseURL+"/keys", wrapper.CreateKeys)
 	router.PUT(options.BaseURL+"/keys/password", wrapper.UpdatePasswordKey)
+	router.GET(options.BaseURL+"/migration/status", wrapper.GetMigrationStatus)
 	router.GET(options.BaseURL+"/records", wrapper.GetRecordsByItem)
 	router.POST(options.BaseURL+"/records", wrapper.CreateRecord)
 	router.DELETE(options.BaseURL+"/records/:recordId", wrapper.DeleteRecord)
@@ -889,6 +906,46 @@ func (response UpdatePasswordKey5XXJSONResponse) VisitUpdatePasswordKeyResponse(
 	return json.NewEncoder(w).Encode(response.Body)
 }
 
+type GetMigrationStatusRequestObject struct {
+}
+
+type GetMigrationStatusResponseObject interface {
+	VisitGetMigrationStatusResponse(w http.ResponseWriter) error
+}
+
+type GetMigrationStatus200JSONResponse MigrationStatus
+
+func (response GetMigrationStatus200JSONResponse) VisitGetMigrationStatusResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetMigrationStatus4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMigrationStatus4XXJSONResponse) VisitGetMigrationStatusResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type GetMigrationStatus5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMigrationStatus5XXJSONResponse) VisitGetMigrationStatusResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
 type GetRecordsByItemRequestObject struct {
 	Params GetRecordsByItemParams
 }
@@ -898,7 +955,7 @@ type GetRecordsByItemResponseObject interface {
 }
 
 type GetRecordsByItem200JSONResponse struct {
-	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1.
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
 	EncVersion EncVersion `json:"enc_version"`
 	Id         int32      `json:"id"`
 	Name       string     `json:"name"`
@@ -1094,6 +1151,9 @@ type StrictServerInterface interface {
 
 	// (PUT /keys/password)
 	UpdatePasswordKey(ctx context.Context, request UpdatePasswordKeyRequestObject) (UpdatePasswordKeyResponseObject, error)
+
+	// (GET /migration/status)
+	GetMigrationStatus(ctx context.Context, request GetMigrationStatusRequestObject) (GetMigrationStatusResponseObject, error)
 
 	// (GET /records)
 	GetRecordsByItem(ctx context.Context, request GetRecordsByItemRequestObject) (GetRecordsByItemResponseObject, error)
@@ -1453,6 +1513,31 @@ func (sh *strictHandler) UpdatePasswordKey(ctx *gin.Context) {
 	}
 }
 
+// GetMigrationStatus operation middleware
+func (sh *strictHandler) GetMigrationStatus(ctx *gin.Context) {
+	var request GetMigrationStatusRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMigrationStatus(ctx, request.(GetMigrationStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMigrationStatus")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(GetMigrationStatusResponseObject); ok {
+		if err := validResponse.VisitGetMigrationStatusResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetRecordsByItem operation middleware
 func (sh *strictHandler) GetRecordsByItem(ctx *gin.Context, params GetRecordsByItemParams) {
 	var request GetRecordsByItemRequestObject
@@ -1578,33 +1663,36 @@ func (sh *strictHandler) UpdateRecord(ctx *gin.Context, recordId int32) {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file
