@@ -11,7 +11,7 @@ Users move their data from server-side encryption (version 1) to browser encrypt
 
 ## How to get to it (user POV)
 
-- No screen uses it yet. Plan PR 15 adds the migration that runs after unlock. A stale PWA shows the 409 `message` as a toast.
+- The frontend calls `GET /migration/status` after unlock (plan PR 15) and sends users with version 1 rows to `/migrate`, where the browser rewrites each row as version 2. A stale PWA shows the 409 `message` as a toast.
 
 ## Driving it with api.sh
 

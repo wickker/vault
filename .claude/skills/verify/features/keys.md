@@ -34,7 +34,7 @@ The server stores `kdf_salt` and both copies as `BYTEA`, `kdf_params` as `JSONB`
 
 ## How to get to it (user POV)
 
-- No screen uses it yet. Plan PR 10 adds the setup screen that calls `POST /keys`, PR 11 the unlock screen that calls `GET /keys`, and PR 15 recovery, which calls `PUT /keys/password`.
+- The frontend calls these routes. The setup screen (plan PR 10) calls `POST /keys`, the unlock screen (PR 11) calls `GET /keys`, and recovery (PR 16) calls `PUT /keys/password`.
 
 ## Driving it with api.sh
 
@@ -66,5 +66,5 @@ To drive one call by hand, build a bundle with `openssl rand 60 | openssl base64
 - Once a user has a bundle, version 1 writes by that user get 409. See [Migration](./migration.md). Run any journey that writes version 1 rows as A or B before `keys.sh`.
 - `openssl rand -base64 60` wraps its output at 64 characters. The newline breaks the 80-character pattern and gets 400. Use `openssl rand 60 | openssl base64 -A`.
 - The journey needs an empty `user_keys` table. Run `down.sh` and `up.sh` before you run it again.
-- `PUT /keys/password` has no proof that the caller knows the old password or the recovery key. Any valid Clerk session can replace the password copy. Plan PR 17 adds that check.
+- `PUT /keys/password` has no proof that the caller knows the old password or the recovery key. Any valid Clerk session can replace the password copy. Plan PR 19 adds that check.
 - Postgres `encode(..., 'base64')` inserts a newline every 76 characters. Compare in hex.
