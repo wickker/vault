@@ -13,7 +13,7 @@
 3. [wickker/vault#23](https://github.com/wickker/vault/pull/23) merged `release/security-redesign` into `main`. Railway deployed 5ba61bc.
 4. [wickker/vaultfrontend#29](https://github.com/wickker/vaultfrontend/pull/29) merged `release/security-redesign` into `main`. Sevalla deployed 4a24f3a.
 
-At release, production had 150 live version 1 rows across 5 Clerk users.
+At release, production had 150 live version 1 rows across 5 Clerk users. Later on 2026-12-04 the owner's account finished migrating, and the owner had every other user's rows soft-deleted (12 rows; Clerk accounts left as they are). Live version 1 rows reached zero that day, so PR 20's 30-day wait ends 2027-01-03.
 
 ## Owner tasks outside the PRs
 
@@ -63,7 +63,6 @@ The vault verify instance uses fixed port 9000 and the container name `vault-ver
 ## What stays unproven
 
 - The Argon2id parameters on real low-end phones. PR 9 measured a throttled desktop Chrome only.
-- Dormant users who never sign in after PR 15 keep version 1 rows, and they block PR 20. The plan has no answer for them yet. Options are to email them, or to set a deadline and delete their data.
 - A hostile host that serves modified frontend JavaScript can still read secrets at unlock. This plan does not cover that threat.
 
 ## What the redesign changed
