@@ -32,12 +32,12 @@ Then run `go build ./...` to check the services still satisfy the interface.
 - Scope every query to the Clerk user. Filter by `clerk_user_id`.
 - Deletes are soft. Set `deleted_at = NOW()` and filter `deleted_at IS NULL` on reads.
 - Record values are encrypted with `utils.Encrypt` before insert and decrypted with `utils.Decrypt` on read. Never store or log a plain value.
-- Handlers return typed 4XX/5XX response objects with `openapi.Error` and a nil Go error. Log with `v.getLogger(ctx)`, and put context in brackets, as in `[UserID: %s]`.
+- Handlers return typed 4XX/5XX response objects with `openapi.Error` and a nil Go error. Log with `v.getLogger(ctx)` and pass context as fields, such as `user_id`, `item_id` and `record_id`. Never log a value, ciphertext or a whole request.
 - Get the user with `v.getUser(ctx)`. A failure means 401.
 
 ## Env
 
-`.env` is gitignored. It holds `ENV`, `CLERK_SECRET_KEY`, `DATABASE_URL`, `FRONTEND_ORIGINS`, `ENCRYPTION_KEY`. Never print or commit their values. Auth checks the JWT's `azp` claim against `FRONTEND_ORIGINS`.
+`.env` is gitignored. It holds `ENV`, `CLERK_SECRET_KEY`, `DATABASE_URL`, `FRONTEND_ORIGINS`, `ENCRYPTION_KEY`. Never print or commit their values. `FRONTEND_ORIGINS` is a comma-separated list. Auth accepts a JWT only when its `azp` claim equals one entry exactly.
 
 ## Run
 

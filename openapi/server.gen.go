@@ -48,6 +48,18 @@ type ServerInterface interface {
 	// (PUT /items/{itemId})
 	UpdateItem(c *gin.Context, itemId int32)
 
+	// (GET /keys)
+	GetKeys(c *gin.Context)
+
+	// (POST /keys)
+	CreateKeys(c *gin.Context)
+
+	// (PUT /keys/password)
+	UpdatePasswordKey(c *gin.Context)
+
+	// (GET /migration/status)
+	GetMigrationStatus(c *gin.Context)
+
 	// (GET /records)
 	GetRecordsByItem(c *gin.Context, params GetRecordsByItemParams)
 
@@ -254,6 +266,58 @@ func (siw *ServerInterfaceWrapper) UpdateItem(c *gin.Context) {
 	siw.Handler.UpdateItem(c, itemId)
 }
 
+// GetKeys operation middleware
+func (siw *ServerInterfaceWrapper) GetKeys(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetKeys(c)
+}
+
+// CreateKeys operation middleware
+func (siw *ServerInterfaceWrapper) CreateKeys(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateKeys(c)
+}
+
+// UpdatePasswordKey operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePasswordKey(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdatePasswordKey(c)
+}
+
+// GetMigrationStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetMigrationStatus(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetMigrationStatus(c)
+}
+
 // GetRecordsByItem operation middleware
 func (siw *ServerInterfaceWrapper) GetRecordsByItem(c *gin.Context) {
 
@@ -383,6 +447,10 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/items", wrapper.CreateItem)
 	router.DELETE(options.BaseURL+"/items/:itemId", wrapper.DeleteItem)
 	router.PUT(options.BaseURL+"/items/:itemId", wrapper.UpdateItem)
+	router.GET(options.BaseURL+"/keys", wrapper.GetKeys)
+	router.POST(options.BaseURL+"/keys", wrapper.CreateKeys)
+	router.PUT(options.BaseURL+"/keys/password", wrapper.UpdatePasswordKey)
+	router.GET(options.BaseURL+"/migration/status", wrapper.GetMigrationStatus)
 	router.GET(options.BaseURL+"/records", wrapper.GetRecordsByItem)
 	router.POST(options.BaseURL+"/records", wrapper.CreateRecord)
 	router.DELETE(options.BaseURL+"/records/:recordId", wrapper.DeleteRecord)
@@ -716,6 +784,168 @@ func (response UpdateItem5XXJSONResponse) VisitUpdateItemResponse(w http.Respons
 	return json.NewEncoder(w).Encode(response.Body)
 }
 
+type GetKeysRequestObject struct {
+}
+
+type GetKeysResponseObject interface {
+	VisitGetKeysResponse(w http.ResponseWriter) error
+}
+
+type GetKeys200JSONResponse KeyBundle
+
+func (response GetKeys200JSONResponse) VisitGetKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetKeys4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetKeys4XXJSONResponse) VisitGetKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type GetKeys5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetKeys5XXJSONResponse) VisitGetKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type CreateKeysRequestObject struct {
+	Body *CreateKeysJSONRequestBody
+}
+
+type CreateKeysResponseObject interface {
+	VisitCreateKeysResponse(w http.ResponseWriter) error
+}
+
+type CreateKeys201JSONResponse KeyBundle
+
+func (response CreateKeys201JSONResponse) VisitCreateKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateKeys4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateKeys4XXJSONResponse) VisitCreateKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type CreateKeys5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateKeys5XXJSONResponse) VisitCreateKeysResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type UpdatePasswordKeyRequestObject struct {
+	Body *UpdatePasswordKeyJSONRequestBody
+}
+
+type UpdatePasswordKeyResponseObject interface {
+	VisitUpdatePasswordKeyResponse(w http.ResponseWriter) error
+}
+
+type UpdatePasswordKey200JSONResponse KeyBundle
+
+func (response UpdatePasswordKey200JSONResponse) VisitUpdatePasswordKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdatePasswordKey4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdatePasswordKey4XXJSONResponse) VisitUpdatePasswordKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type UpdatePasswordKey5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdatePasswordKey5XXJSONResponse) VisitUpdatePasswordKeyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type GetMigrationStatusRequestObject struct {
+}
+
+type GetMigrationStatusResponseObject interface {
+	VisitGetMigrationStatusResponse(w http.ResponseWriter) error
+}
+
+type GetMigrationStatus200JSONResponse MigrationStatus
+
+func (response GetMigrationStatus200JSONResponse) VisitGetMigrationStatusResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetMigrationStatus4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMigrationStatus4XXJSONResponse) VisitGetMigrationStatusResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type GetMigrationStatus5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMigrationStatus5XXJSONResponse) VisitGetMigrationStatusResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
 type GetRecordsByItemRequestObject struct {
 	Params GetRecordsByItemParams
 }
@@ -725,9 +955,11 @@ type GetRecordsByItemResponseObject interface {
 }
 
 type GetRecordsByItem200JSONResponse struct {
-	Id      int32    `json:"id"`
-	Name    string   `json:"name"`
-	Records []Record `json:"records"`
+	// EncVersion 1: the server encrypts a record's value and stores names as sent, up to 255 characters. 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. A request without it means 1. Once a user has a key bundle, a write with version 1 gets 409.
+	EncVersion EncVersion `json:"enc_version"`
+	Id         int32      `json:"id"`
+	Name       string     `json:"name"`
+	Records    []Record   `json:"records"`
 }
 
 func (response GetRecordsByItem200JSONResponse) VisitGetRecordsByItemResponse(w http.ResponseWriter) error {
@@ -910,6 +1142,18 @@ type StrictServerInterface interface {
 
 	// (PUT /items/{itemId})
 	UpdateItem(ctx context.Context, request UpdateItemRequestObject) (UpdateItemResponseObject, error)
+
+	// (GET /keys)
+	GetKeys(ctx context.Context, request GetKeysRequestObject) (GetKeysResponseObject, error)
+
+	// (POST /keys)
+	CreateKeys(ctx context.Context, request CreateKeysRequestObject) (CreateKeysResponseObject, error)
+
+	// (PUT /keys/password)
+	UpdatePasswordKey(ctx context.Context, request UpdatePasswordKeyRequestObject) (UpdatePasswordKeyResponseObject, error)
+
+	// (GET /migration/status)
+	GetMigrationStatus(ctx context.Context, request GetMigrationStatusRequestObject) (GetMigrationStatusResponseObject, error)
 
 	// (GET /records)
 	GetRecordsByItem(ctx context.Context, request GetRecordsByItemRequestObject) (GetRecordsByItemResponseObject, error)
@@ -1178,6 +1422,122 @@ func (sh *strictHandler) UpdateItem(ctx *gin.Context, itemId int32) {
 	}
 }
 
+// GetKeys operation middleware
+func (sh *strictHandler) GetKeys(ctx *gin.Context) {
+	var request GetKeysRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetKeys(ctx, request.(GetKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKeys")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(GetKeysResponseObject); ok {
+		if err := validResponse.VisitGetKeysResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateKeys operation middleware
+func (sh *strictHandler) CreateKeys(ctx *gin.Context) {
+	var request CreateKeysRequestObject
+
+	var body CreateKeysJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateKeys(ctx, request.(CreateKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateKeys")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(CreateKeysResponseObject); ok {
+		if err := validResponse.VisitCreateKeysResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdatePasswordKey operation middleware
+func (sh *strictHandler) UpdatePasswordKey(ctx *gin.Context) {
+	var request UpdatePasswordKeyRequestObject
+
+	var body UpdatePasswordKeyJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdatePasswordKey(ctx, request.(UpdatePasswordKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdatePasswordKey")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(UpdatePasswordKeyResponseObject); ok {
+		if err := validResponse.VisitUpdatePasswordKeyResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMigrationStatus operation middleware
+func (sh *strictHandler) GetMigrationStatus(ctx *gin.Context) {
+	var request GetMigrationStatusRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMigrationStatus(ctx, request.(GetMigrationStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMigrationStatus")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(GetMigrationStatusResponseObject); ok {
+		if err := validResponse.VisitGetMigrationStatusResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetRecordsByItem operation middleware
 func (sh *strictHandler) GetRecordsByItem(ctx *gin.Context, params GetRecordsByItemParams) {
 	var request GetRecordsByItemRequestObject
@@ -1303,21 +1663,36 @@ func (sh *strictHandler) UpdateRecord(ctx *gin.Context, recordId int32) {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"H4sIAAAAAAAC/+xYW4vbPBD9K0Hf92hi76UvfutuSwmUPhRaFpYQtPaso8WWtJK8xQT/96KLHSd2nKTJ",
-	"OlD3KSaeGc3lzOFYKxSxjDMKVEkUrpCMlpBh83iPFSRMFPqZC8ZBKALmTcRSJvSDKjigEEklCE1Q6SES",
-	"67+fmciwQiEiVN1cI6+yI1RBAkIbUpxBR4TSQwJecyIgRuGjDue505zLvA7Gnl4gUjrWZyFsOptZZiAl",
-	"Tg44pTLsij1TkHU0wLVmcXC9kQCsIF5os4H6Zkw3TvY2Eu8q9ztETMTtgk/Nz0NvOM2PzNy6tNPUPoQ+",
-	"MxONqFS/+4nzVBf4BkISRlGIrqbBNNAnMw4Uc4JCdDMNprfIQxyrpSnLd/1wVSZgpqMLx4owOotRiL6A",
-	"ul9b6WwlZ1Raj+sgsAtBFVDjjDlPSWTc/RepM6mWyvRRQWYc/xfwjEL0n79eP9/tnl8vXlmXjoXAha08",
-	"BhkJwpWt8mOaTtZFTJ4gZTQhNJkoNsGTXNqp3D48HJVmX3Z22zpScS889GHA0/QLzmTH3O4N7uteWpiB",
-	"VHcsLo5Kbwf3ZYR+BZqoJQqvvDbeq0XoNdsCf7Wx5ohu3K/NlcihbMHx6mydX6Ow3fxv8CstJo5ZKvwV",
-	"fzvSSq9JGP6qqnsWlzp4DCkoaAPxk/m/AUSOBc5AgZAofFwhog/RlFQxX4jWkdH2yL1GOXv5uJy3AHJr",
-	"U20WaBMczxw9xPMOwvjBY3zROY2AnoJB6MlOclzEVCuLXSJmZgy6Uf2ag0G8g7UELKLlgi8Flnri6zxb",
-	"AOkO0JSZxy3CjoBMxCAWT0XvmgHNswqnCywj577QXdsQwu5l4w9jMm8vwHwIvWe+MQ7UeibgP5m3LfNM",
-	"C8/GoUd/3Z3Cpr1fZMNKPgvEfXKPOLiOglH9lf45SOE5DO5XDTbikMpuDCPrVXUXmM0ImSh4dyaqlN1Y",
-	"OEiY+7heXWev7ORd0YPxLTX1TgQUnID00y8YG606SHW5q8627tp9IVkd0b0dbbHm7LfkGh0LHffoNdf8",
-	"c/GkbuiZObJxY/0HXGp9vTqxSyu7Cuz7tJ2ol2IkzOqv7MNBCq9G7X4dUUUdUuWNY3i9Ou9CEzoHhw3G",
-	"SpfWdru5qFJ3I2GhsvwdAAD//90dqHN+HwAA",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

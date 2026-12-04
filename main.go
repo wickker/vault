@@ -44,7 +44,7 @@ func main() {
 
 	router := setupGin(envCfg)
 
-	protectedRoutes := router.Group("protected", ginmiddleware.OapiRequestValidator(getSwagger()))
+	protectedRoutes := router.Group("protected", middleware.Auth(envCfg.FrontendOrigins), ginmiddleware.OapiRequestValidator(getSwagger()))
 	vaultService := services.NewVaultService(queries, pool, envCfg.EncryptionKey)
 	vaultHandler := openapi.NewStrictHandler(vaultService, nil)
 	openapi.RegisterHandlersWithOptions(protectedRoutes, vaultHandler, openapi.GinServerOptions{
@@ -78,7 +78,6 @@ func setupGin(envCfg config.EnvConfig) *gin.Engine {
 	r := gin.Default()
 	r.Use(middleware.Cors(envCfg))
 	r.Use(middleware.RequestID())
-	r.Use(middleware.Auth(envCfg.FrontendOrigins))
 
 	r.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, "Vault is up!")
@@ -103,11 +102,19 @@ func gracefulShutdown(server *http.Server) {
 }
 
 func errorHandler(c *gin.Context, err error, statusCode int) {
-	log.Err(err).Msgf("Error occurred on request %s %s", c.Request.Method, c.Request.URL.Path)
+	logger := log.Logger
+	if l, ok := c.Get("logger"); ok {
+		if rl, ok := l.(zerolog.Logger); ok {
+			logger = rl
+		}
+	}
+	logger.Err(err).Str("method", c.Request.Method).Msg("Error occurred on request.")
 
-	c.JSON(statusCode, openapi.Error{
-		Message: err.Error(),
-	})
+	message := err.Error()
+	if statusCode >= http.StatusInternalServerError {
+		message = "internal error"
+	}
+	c.JSON(statusCode, openapi.Error{Message: message})
 }
 
 func loadEnv() config.EnvConfig {

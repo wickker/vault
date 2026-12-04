@@ -10,19 +10,25 @@ import (
 )
 
 const createCategory = `-- name: CreateCategory :one
-INSERT INTO categories (name, color, clerk_user_id)
-VALUES ($1, $2, $3)
-RETURNING id, name, color, clerk_user_id, created_at, updated_at, deleted_at
+INSERT INTO categories (name, color, clerk_user_id, enc_version)
+VALUES ($1, $2, $3, $4)
+RETURNING id, name, color, clerk_user_id, created_at, updated_at, deleted_at, enc_version
 `
 
 type CreateCategoryParams struct {
 	Name        string
 	Color       string
 	ClerkUserID string
+	EncVersion  int16
 }
 
 func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error) {
-	row := q.db.QueryRow(ctx, createCategory, arg.Name, arg.Color, arg.ClerkUserID)
+	row := q.db.QueryRow(ctx, createCategory,
+		arg.Name,
+		arg.Color,
+		arg.ClerkUserID,
+		arg.EncVersion,
+	)
 	var i Category
 	err := row.Scan(
 		&i.ID,
@@ -32,6 +38,7 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EncVersion,
 	)
 	return i, err
 }
@@ -41,7 +48,8 @@ UPDATE categories
 SET deleted_at = NOW()
 WHERE id = $1
 AND clerk_user_id = $2
-RETURNING id, name, color, clerk_user_id, created_at, updated_at, deleted_at
+AND deleted_at IS NULL
+RETURNING id, name, color, clerk_user_id, created_at, updated_at, deleted_at, enc_version
 `
 
 type DeleteCategoryParams struct {
@@ -60,12 +68,13 @@ func (q *Queries) DeleteCategory(ctx context.Context, arg DeleteCategoryParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EncVersion,
 	)
 	return i, err
 }
 
 const listCategoriesByUser = `-- name: ListCategoriesByUser :many
-SELECT id, name, color
+SELECT id, name, color, enc_version
 FROM categories
 WHERE clerk_user_id = $1
 AND deleted_at IS NULL
@@ -73,9 +82,10 @@ ORDER BY name
 `
 
 type ListCategoriesByUserRow struct {
-	ID    int32
-	Name  string
-	Color string
+	ID         int32
+	Name       string
+	Color      string
+	EncVersion int16
 }
 
 func (q *Queries) ListCategoriesByUser(ctx context.Context, clerkUserID string) ([]ListCategoriesByUserRow, error) {
@@ -87,7 +97,12 @@ func (q *Queries) ListCategoriesByUser(ctx context.Context, clerkUserID string) 
 	var items []ListCategoriesByUserRow
 	for rows.Next() {
 		var i ListCategoriesByUserRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Color); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Color,
+			&i.EncVersion,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -101,10 +116,12 @@ func (q *Queries) ListCategoriesByUser(ctx context.Context, clerkUserID string) 
 const updateCategory = `-- name: UpdateCategory :one
 UPDATE categories
 SET name = $1,
-color = $2
+color = $2,
+enc_version = $5
 WHERE id = $3
 AND clerk_user_id = $4
-RETURNING id, name, color, clerk_user_id, created_at, updated_at, deleted_at
+AND deleted_at IS NULL
+RETURNING id, name, color, clerk_user_id, created_at, updated_at, deleted_at, enc_version
 `
 
 type UpdateCategoryParams struct {
@@ -112,6 +129,7 @@ type UpdateCategoryParams struct {
 	Color       string
 	ID          int32
 	ClerkUserID string
+	EncVersion  int16
 }
 
 func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (Category, error) {
@@ -120,6 +138,7 @@ func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) 
 		arg.Color,
 		arg.ID,
 		arg.ClerkUserID,
+		arg.EncVersion,
 	)
 	var i Category
 	err := row.Scan(
@@ -130,6 +149,7 @@ func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.EncVersion,
 	)
 	return i, err
 }

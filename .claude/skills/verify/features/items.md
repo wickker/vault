@@ -4,11 +4,12 @@ An item is one entry in the vault, such as "Gmail". It belongs to a category and
 
 ## Sub-features
 
-- `item-create`: Create an item with `name` and `category_id`.
+- `item-create`: Create an item with `name` and `category_id`. The category must be the caller's own and not deleted.
 - `item-list`: List items. `order_by` is required. `search_phrase` and `category_id` are optional.
 - `item-search`: `search_phrase` matches any part of the name and ignores case.
-- `item-update`: Change the name or the category.
+- `item-update`: Change the name or the category. The new category must be the caller's own and not deleted.
 - `item-delete`: Soft-delete the item and all of its records in one transaction.
+- `item-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A request without `enc_version` is version 1. Every response carries the row's `enc_version`.
 
 ## How to get to it (user POV)
 
@@ -28,9 +29,14 @@ Steps:
 - **Update.** Run `scripts/api.sh a good PUT /items/<id> '{"name":"Google","category_id":<cat>}'`. The status is `200`.
 - **Delete.** Run `scripts/api.sh a good DELETE /items/<id>`. The status is `204`, and the item is no longer in the list.
 - **Check the soft delete.** Query `items` and `records` with `docker exec vault-verify-pg psql`. The item row and each of its record rows have `deleted_at` set.
+- **Delete again.** Run the same `DELETE` a second time. The status is `404` and the body is `{"message":"not found"}`.
 
 ## Gotchas
 
 - `order_by` is required. A call without it gets 400 from the OpenAPI validation. That is not a bug in the handler.
-- `utils.Number.ToPgInt4` treats a `category_id` of 0 as no category.
-- Search runs `ILIKE '%phrase%'` on plaintext names in SQL. When names become encrypted, search moves to the frontend. Update this file then.
+- A `category_id` that is deleted, does not exist, or belongs to another user gets `404 {"message":"not found"}` on create and update. The insert and the update select the category in SQL, so no row means 404.
+- `utils.Number.ToPgInt4` treats a `category_id` of 0 as no category in the `GET /items` filter only. Create and update pass it through, so 0 gets 404 like any missing category.
+- Search runs `ILIKE '%phrase%'` on version 1 names in SQL. Version 2 items always pass the search, because the server cannot read their names, so the frontend filters them. `order_by=name_*` sorts version 2 names by their ciphertext, so the frontend sorts them too. `category_id` still filters in SQL for both versions.
+- A version 1 name over 255 characters gets 500 from a check constraint. A version 2 name has no limit.
+- A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.
+- A user who has a key bundle gets `409` on a version 1 create or update of items. A write without `enc_version` counts as version 1. See [Migration](./migration.md).
