@@ -87,6 +87,10 @@ func setupGin(envCfg config.EnvConfig) *gin.Engine {
 		c.JSON(http.StatusOK, "Vault is up!")
 	})
 
+	r.NoRoute(func(c *gin.Context) {
+		c.JSON(http.StatusNotFound, openapi.Error{Message: "not found"})
+	})
+
 	return r
 }
 

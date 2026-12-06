@@ -95,3 +95,17 @@ func TestValidationErrorHandlerHidesValidatorText(t *testing.T) {
 		})
 	}
 }
+
+func TestUnknownRouteReturnsOpenAPIError(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := setupGin(config.EnvConfig{Env: "dev", FrontendOrigins: "http://localhost:5173"})
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/protected/nope", nil))
+
+	if got := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusNotFound || got != `{"message":"not found"}` {
+		t.Errorf("got %d %s", rec.Code, got)
+	}
+	if rec.Header().Get("X-Request-Id") == "" {
+		t.Error("missing X-Request-Id header")
+	}
+}
