@@ -50,4 +50,5 @@ type UserKey struct {
 	WrappedKeyRecovery []byte
 	CreatedAt          pgtype.Timestamp
 	UpdatedAt          pgtype.Timestamp
+	VerifierHash       []byte
 }

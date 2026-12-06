@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 
 	"vault/db/sqlc"
@@ -52,6 +53,7 @@ func (v *VaultService) CreateKeys(ctx context.Context, request openapi.CreateKey
 		KdfSalt:            request.Body.KdfSalt,
 		WrappedKeyPassword: request.Body.WrappedKeyPassword,
 		WrappedKeyRecovery: request.Body.WrappedKeyRecovery,
+		VerifierHash:       hashVerifier(request.Body.Verifier),
 	})
 	bundleExists := isNotFound(err)
 	if bundleExists {
@@ -85,11 +87,21 @@ func (v *VaultService) UpdatePasswordKey(ctx context.Context, request openapi.Up
 		KdfParams:          kdfParams,
 		KdfSalt:            request.Body.KdfSalt,
 		WrappedKeyPassword: request.Body.WrappedKeyPassword,
+		VerifierHash:       hashVerifier(request.Body.Verifier),
 		ClerkUserID:        user.ID,
 	})
 	if err != nil {
 		if isNotFound(err) {
-			return openapi.UpdatePasswordKey4XXJSONResponse(notFound()), nil
+			hasKeys, err := v.queries.HasUserKeys(ctx, user.ID)
+			if err != nil {
+				logger.Err(err).Msg("Unable to check for key bundle.")
+				return openapi.UpdatePasswordKey5XXJSONResponse(serverError(ctx)), nil
+			}
+			if !hasKeys {
+				return openapi.UpdatePasswordKey4XXJSONResponse(notFound()), nil
+			}
+			logger.Warn().Msg("Password key update refused: verifier missing or wrong.")
+			return openapi.UpdatePasswordKey4XXJSONResponse(forbidden()), nil
 		}
 		logger.Err(err).Msg("Unable to update password key.")
 		return openapi.UpdatePasswordKey5XXJSONResponse(serverError(ctx)), nil
@@ -103,6 +115,46 @@ func (v *VaultService) UpdatePasswordKey(ctx context.Context, request openapi.Up
 	return openapi.UpdatePasswordKey200JSONResponse(bundle), nil
 }
 
+// (PUT /keys/verifier)
+func (v *VaultService) SetKeyVerifier(ctx context.Context, request openapi.SetKeyVerifierRequestObject) (openapi.SetKeyVerifierResponseObject, error) {
+	logger := v.getLogger(ctx)
+	user, err := v.getUser(ctx)
+	if err != nil {
+		return openapi.SetKeyVerifier4XXJSONResponse(unauthorized()), nil
+	}
+	logger = logger.With().Str("user_id", user.ID).Logger()
+
+	rows, err := v.queries.SetKeyVerifier(ctx, sqlc.SetKeyVerifierParams{
+		VerifierHash: hashVerifier(&request.Body.Verifier),
+		ClerkUserID:  user.ID,
+	})
+	if err != nil {
+		logger.Err(err).Msg("Unable to set key verifier.")
+		return openapi.SetKeyVerifier5XXJSONResponse(serverError(ctx)), nil
+	}
+	if rows == 1 {
+		return openapi.SetKeyVerifier204Response{}, nil
+	}
+
+	hasKeys, err := v.queries.HasUserKeys(ctx, user.ID)
+	if err != nil {
+		logger.Err(err).Msg("Unable to check for key bundle.")
+		return openapi.SetKeyVerifier5XXJSONResponse(serverError(ctx)), nil
+	}
+	if !hasKeys {
+		return openapi.SetKeyVerifier4XXJSONResponse(notFound()), nil
+	}
+	return openapi.SetKeyVerifier4XXJSONResponse(conflict("verifier already set")), nil
+}
+
+func hashVerifier(verifier *openapi.KeyVerifier) []byte {
+	if verifier == nil {
+		return nil
+	}
+	sum := sha256.Sum256(*verifier)
+	return sum[:]
+}
+
 func toKeyBundle(row sqlc.UserKey) (openapi.KeyBundle, error) {
 	var kdfParams openapi.KdfParams
 	if err := json.Unmarshal(row.KdfParams, &kdfParams); err != nil {
@@ -114,5 +166,6 @@ func toKeyBundle(row sqlc.UserKey) (openapi.KeyBundle, error) {
 		KdfSalt:            row.KdfSalt,
 		WrappedKeyPassword: row.WrappedKeyPassword,
 		WrappedKeyRecovery: row.WrappedKeyRecovery,
+		HasVerifier:        row.VerifierHash != nil,
 	}, nil
 }
