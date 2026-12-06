@@ -75,6 +75,10 @@ func setupLogger() {
 }
 
 func setupGin(envCfg config.EnvConfig) *gin.Engine {
+	// Gin reads GIN_MODE at init, so an explicit value already took effect. Default to release outside dev.
+	if !envCfg.IsDev() && os.Getenv(gin.EnvGinMode) == "" {
+		gin.SetMode(gin.ReleaseMode)
+	}
 	r := gin.Default()
 	r.Use(middleware.Cors(envCfg))
 	r.Use(middleware.RequestID())
