@@ -18,8 +18,8 @@ expect() {
   LAST="$(body "$r")"
 }
 same_json() {
-  local step="$1" got="$2" want="$3"
-  if [[ "$(jq -S . <<<"$got")" == "$(jq -S . <<<"$want")" ]]; then log "  ok: $step equals the sent bundle"; else log "  FAIL: $step differs from the sent bundle"; fail=1; fi
+  local step="$1" got="$2" want; want="$(jq -c '. + {has_verifier:false}' <<<"$3")"
+  if [[ "$(jq -S . <<<"$got")" == "$(jq -S . <<<"$want")" ]]; then log "  ok: $step equals the sent bundle, plus has_verifier false"; else log "  FAIL: $step differs from the sent bundle"; fail=1; fi
 }
 stored_row() {
   psql_row "select version, kdf_params::text, encode(kdf_salt,'hex'), encode(wrapped_key_password,'hex'), encode(wrapped_key_recovery,'hex') from user_keys where clerk_user_id='$1'"
