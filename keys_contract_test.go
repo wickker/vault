@@ -37,7 +37,7 @@ func validPasswordUpdate() map[string]any {
 func TestKeyBundleContract(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.Use(ginmiddleware.OapiRequestValidator(getSwagger()))
+	router.Use(ginmiddleware.OapiRequestValidatorWithOptions(getSwagger(), &ginmiddleware.Options{ErrorHandler: validationErrorHandler}))
 	accept := func(c *gin.Context) { c.Status(http.StatusNoContent) }
 	router.POST("/protected/keys", accept)
 	router.PUT("/protected/keys/password", accept)

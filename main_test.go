@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	ginmiddleware "github.com/oapi-codegen/gin-middleware"
 
 	"vault/config"
+	"vault/middleware"
 )
 
 func TestSetupGinMode(t *testing.T) {
@@ -58,5 +60,38 @@ func TestErrorHandlerKeepsClientMessageAndHidesServerError(t *testing.T) {
 		if got := strings.TrimSpace(rec.Body.String()); rec.Code != tt.status || got != tt.want {
 			t.Errorf("status %d: got %d %s, want %s", tt.status, rec.Code, got, tt.want)
 		}
+	}
+}
+
+func TestValidationErrorHandlerHidesValidatorText(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+		want   int
+		msg    string
+	}{
+		{"bad body", http.MethodPut, "/protected/keys/password", `{"kdf_salt":"secret-not-base64"}`, http.StatusBadRequest, `{"message":"invalid request"}`},
+		{"unknown path", http.MethodGet, "/protected/nope", ``, http.StatusNotFound, `{"message":"not found"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			router := gin.New()
+			router.Use(middleware.RequestID())
+			router.Use(ginmiddleware.OapiRequestValidatorWithOptions(getSwagger(), &ginmiddleware.Options{ErrorHandler: validationErrorHandler}))
+			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if got := strings.TrimSpace(rec.Body.String()); rec.Code != tt.want || got != tt.msg {
+				t.Errorf("got %d %s, want %d %s", rec.Code, got, tt.want, tt.msg)
+			}
+			if rec.Header().Get("X-Request-Id") == "" {
+				t.Error("missing X-Request-Id header")
+			}
+		})
 	}
 }
