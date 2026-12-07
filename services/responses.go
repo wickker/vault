@@ -19,6 +19,8 @@ func clientError(status int, message string) errorResponse {
 
 func unauthorized() errorResponse { return clientError(http.StatusUnauthorized, "unauthorized") }
 
+func forbidden() errorResponse { return clientError(http.StatusForbidden, "forbidden") }
+
 func notFound() errorResponse { return clientError(http.StatusNotFound, "not found") }
 
 func conflict(message string) errorResponse { return clientError(http.StatusConflict, message) }

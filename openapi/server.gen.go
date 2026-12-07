@@ -57,6 +57,9 @@ type ServerInterface interface {
 	// (PUT /keys/password)
 	UpdatePasswordKey(c *gin.Context)
 
+	// (PUT /keys/verifier)
+	SetKeyVerifier(c *gin.Context)
+
 	// (GET /migration/status)
 	GetMigrationStatus(c *gin.Context)
 
@@ -305,6 +308,19 @@ func (siw *ServerInterfaceWrapper) UpdatePasswordKey(c *gin.Context) {
 	siw.Handler.UpdatePasswordKey(c)
 }
 
+// SetKeyVerifier operation middleware
+func (siw *ServerInterfaceWrapper) SetKeyVerifier(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetKeyVerifier(c)
+}
+
 // GetMigrationStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetMigrationStatus(c *gin.Context) {
 
@@ -450,6 +466,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/keys", wrapper.GetKeys)
 	router.POST(options.BaseURL+"/keys", wrapper.CreateKeys)
 	router.PUT(options.BaseURL+"/keys/password", wrapper.UpdatePasswordKey)
+	router.PUT(options.BaseURL+"/keys/verifier", wrapper.SetKeyVerifier)
 	router.GET(options.BaseURL+"/migration/status", wrapper.GetMigrationStatus)
 	router.GET(options.BaseURL+"/records", wrapper.GetRecordsByItem)
 	router.POST(options.BaseURL+"/records", wrapper.CreateRecord)
@@ -906,6 +923,46 @@ func (response UpdatePasswordKey5XXJSONResponse) VisitUpdatePasswordKeyResponse(
 	return json.NewEncoder(w).Encode(response.Body)
 }
 
+type SetKeyVerifierRequestObject struct {
+	Body *SetKeyVerifierJSONRequestBody
+}
+
+type SetKeyVerifierResponseObject interface {
+	VisitSetKeyVerifierResponse(w http.ResponseWriter) error
+}
+
+type SetKeyVerifier204Response struct {
+}
+
+func (response SetKeyVerifier204Response) VisitSetKeyVerifierResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetKeyVerifier4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetKeyVerifier4XXJSONResponse) VisitSetKeyVerifierResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type SetKeyVerifier5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetKeyVerifier5XXJSONResponse) VisitSetKeyVerifierResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
 type GetMigrationStatusRequestObject struct {
 }
 
@@ -1151,6 +1208,9 @@ type StrictServerInterface interface {
 
 	// (PUT /keys/password)
 	UpdatePasswordKey(ctx context.Context, request UpdatePasswordKeyRequestObject) (UpdatePasswordKeyResponseObject, error)
+
+	// (PUT /keys/verifier)
+	SetKeyVerifier(ctx context.Context, request SetKeyVerifierRequestObject) (SetKeyVerifierResponseObject, error)
 
 	// (GET /migration/status)
 	GetMigrationStatus(ctx context.Context, request GetMigrationStatusRequestObject) (GetMigrationStatusResponseObject, error)
@@ -1513,6 +1573,39 @@ func (sh *strictHandler) UpdatePasswordKey(ctx *gin.Context) {
 	}
 }
 
+// SetKeyVerifier operation middleware
+func (sh *strictHandler) SetKeyVerifier(ctx *gin.Context) {
+	var request SetKeyVerifierRequestObject
+
+	var body SetKeyVerifierJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.SetKeyVerifier(ctx, request.(SetKeyVerifierRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetKeyVerifier")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(SetKeyVerifierResponseObject); ok {
+		if err := validResponse.VisitSetKeyVerifierResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMigrationStatus operation middleware
 func (sh *strictHandler) GetMigrationStatus(ctx *gin.Context) {
 	var request GetMigrationStatusRequestObject
@@ -1663,36 +1756,39 @@ func (sh *strictHandler) UpdateRecord(ctx *gin.Context, recordId int32) {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

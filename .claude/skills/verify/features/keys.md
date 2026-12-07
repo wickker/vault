@@ -6,7 +6,8 @@ Each user has one key bundle: two wrapped copies of a random vault key, plus wha
 
 - `keys-get`: Read the caller's bundle. 404 until the caller creates one.
 - `keys-create`: Create the bundle once. A second create gets 409.
-- `keys-replace-password`: Replace the password copy, its salt, and its KDF parameters. The recovery copy stays. The frontend uses this for a password change and for recovery.
+- `keys-replace-password`: Replace the password copy, its salt, and its KDF parameters. The recovery copy stays. The frontend uses this for a password change and for recovery. Once the bundle has a verifier, the call must carry it.
+- `keys-verifier`: Set the bundle's verifier once with `PUT /keys/verifier`. The first write wins.
 
 ## Bundle format, version 1
 
@@ -22,6 +23,7 @@ The frontend crypto module (plan PR 9) must produce exactly this. `openapi/opena
 | `kdf_salt` | 16 random bytes, the Argon2id salt for the password copy | Standard base64 with padding, 24 characters, canonical |
 | `wrapped_key_password` | AES-256-GCM of the 32-byte vault key: 12-byte IV, then 32-byte ciphertext, then 16-byte tag (60 bytes) | Standard base64, 80 characters |
 | `wrapped_key_recovery` | Same layout as the password copy | Standard base64, 80 characters |
+| `verifier` (optional) | HKDF-SHA256 of the raw vault key, empty salt, info `vault-key-v1:verifier`, 32 bytes. Accepted by `POST /keys`, `PUT /keys/password` and `PUT /keys/verifier`. | Standard base64, 44 characters, canonical |
 
 Wrapping, all in the browser:
 
@@ -29,6 +31,8 @@ Wrapping, all in the browser:
 - Password copy: the wrapping key is Argon2id(master password as UTF-8, `kdf_salt`, `kdf_params`). The AES-GCM additional data is the ASCII string `vault-key-v1:password`.
 - Recovery copy: the recovery key is 16 random bytes. The wrapping key is HKDF-SHA256 with the recovery key as input, an empty salt, and the info string `vault-key-v1:recovery`. The AES-GCM additional data is `vault-key-v1:recovery`.
 - A password change or a recovery sends a new random `kdf_salt` with the new password copy.
+
+The server stores `SHA-256(verifier)` in `verifier_hash` and never returns it. `GET /keys` and the other bundle replies carry `has_verifier` instead.
 
 The server stores `kdf_salt` and both copies as `BYTEA`, `kdf_params` as `JSONB`, and `version` as `SMALLINT`, in `user_keys`, keyed by `clerk_user_id`. There is no delete.
 
@@ -59,6 +63,16 @@ It writes `keys.txt` to the evidence folder and exits with 0 when every step pas
 - **B's own bundle.** B creates and reads its own bundle. A's row is unchanged.
 - **Logs.** `server.log` contains no salt or wrapped key that was sent.
 
+The verifier gate has its own journey, `journeys/verifier.sh`. It runs before `keys.sh`, removes both bundles at start and end, and writes `verifier.txt`. These are its steps:
+
+- **No bundle.** B's `PUT /keys/verifier` and `PUT /keys/password` get 404.
+- **Create.** A's `POST /keys` with a verifier gets 201 with `has_verifier: true` and no field named for the hash. B's without one gets 201 with `has_verifier: false`. A's row holds the SHA-256 of the sent verifier.
+- **Gate.** A's `PUT /keys/password` with a wrong, missing or B's verifier gets `403 {"message":"forbidden"}`. `GET /keys` and the row are the same before and after. The right verifier gets 200 and the row holds the new salt and password copy.
+- **Backfill.** B's `PUT /keys/password` with no verifier gets 200 and `has_verifier` stays false. `PUT /keys/verifier` gets 204, a second gets `409 {"message":"verifier already set"}`, then `PUT /keys/password` gets 403 without it and 200 with it. After B's row is deleted and recreated without a verifier, `PUT /keys/password` with one gets 200 and `has_verifier: true`.
+- **Isolation.** A's `verifier_hash` is unchanged after all of B's calls, and B's calls with A's verifier get 403.
+- **Error bodies.** A malformed `PUT /keys/password` body gets `400 {"message":"invalid request"}` with an `X-Request-Id` header. `GET /nope` gets `404 {"message":"not found"}`.
+- **Logs.** `server.log` contains no verifier or hash, and each 403 line has a user ID.
+
 To drive one call by hand, build a bundle with `openssl rand 60 | openssl base64 -A` for each wrapped key and `openssl rand 16 | openssl base64 -A` for the salt.
 
 ## Gotchas
@@ -66,5 +80,5 @@ To drive one call by hand, build a bundle with `openssl rand 60 | openssl base64
 - Once a user has a bundle, version 1 writes by that user get 409. See [Migration](./migration.md). Run any journey that writes version 1 rows as A or B before `keys.sh`.
 - `openssl rand -base64 60` wraps its output at 64 characters. The newline breaks the 80-character pattern and gets 400. Use `openssl rand 60 | openssl base64 -A`.
 - The journey needs an empty `user_keys` table. Run `down.sh` and `up.sh` before you run it again.
-- `PUT /keys/password` has no proof that the caller knows the old password or the recovery key. Any valid Clerk session can replace the password copy. Plan PR 19 adds that check.
+- A bundle with no `verifier_hash` (made before the gate, or by a client that sent none) is as open as before: any valid Clerk session can replace its password copy, or set the first verifier. The first verifier written wins, from `PUT /keys/verifier` or `PUT /keys/password`. Once set, it never changes.
 - Postgres `encode(..., 'base64')` inserts a newline every 76 characters. Compare in hex.

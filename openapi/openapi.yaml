@@ -488,7 +488,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/KeyBundle"
+              $ref: "#/components/schemas/CreateKeysRequest"
       responses:
         201:
           description: The stored key bundle
@@ -526,6 +526,8 @@ paths:
                   $ref: "#/components/schemas/KdfSalt"
                 wrapped_key_password:
                   $ref: "#/components/schemas/WrappedKey"
+                verifier:
+                  $ref: "#/components/schemas/KeyVerifier"
               required:
                 - kdf_params
                 - kdf_salt
@@ -537,6 +539,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KeyBundle"
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        5XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /keys/verifier:
+    put:
+      operationId: SetKeyVerifier
+      description: Sets the verifier only where the bundle has none. 409 if one is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                verifier:
+                  $ref: "#/components/schemas/KeyVerifier"
+              required:
+                - verifier
+      responses:
+        204:
+          description: The verifier was set
         4XX:
           description: Error
           content:
@@ -686,6 +720,7 @@ components:
         - kdf_salt
         - wrapped_key_password
         - wrapped_key_recovery
+        - has_verifier
       properties:
         version:
           type: integer
@@ -699,6 +734,33 @@ components:
           $ref: "#/components/schemas/WrappedKey"
         wrapped_key_recovery:
           $ref: "#/components/schemas/WrappedKey"
+        has_verifier:
+          type: boolean
+
+    CreateKeysRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - kdf_params
+        - kdf_salt
+        - wrapped_key_password
+        - wrapped_key_recovery
+      properties:
+        version:
+          type: integer
+          format: int32
+          enum: [1]
+        kdf_params:
+          $ref: "#/components/schemas/KdfParams"
+        kdf_salt:
+          $ref: "#/components/schemas/KdfSalt"
+        wrapped_key_password:
+          $ref: "#/components/schemas/WrappedKey"
+        wrapped_key_recovery:
+          $ref: "#/components/schemas/WrappedKey"
+        verifier:
+          $ref: "#/components/schemas/KeyVerifier"
 
     KdfParams:
       type: object
@@ -739,3 +801,9 @@ components:
       type: string
       format: byte
       pattern: "^[A-Za-z0-9+/]{80}$"
+
+    KeyVerifier:
+      description: 32 bytes in standard base64 with padding.
+      type: string
+      format: byte
+      pattern: "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$"

@@ -10,10 +10,10 @@ import (
 )
 
 const createUserKeys = `-- name: CreateUserKeys :one
-INSERT INTO user_keys (clerk_user_id, version, kdf_params, kdf_salt, wrapped_key_password, wrapped_key_recovery)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO user_keys (clerk_user_id, version, kdf_params, kdf_salt, wrapped_key_password, wrapped_key_recovery, verifier_hash)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (clerk_user_id) DO NOTHING
-RETURNING clerk_user_id, version, kdf_params, kdf_salt, wrapped_key_password, wrapped_key_recovery, created_at, updated_at
+RETURNING clerk_user_id, version, kdf_params, kdf_salt, wrapped_key_password, wrapped_key_recovery, created_at, updated_at, verifier_hash
 `
 
 type CreateUserKeysParams struct {
@@ -23,6 +23,7 @@ type CreateUserKeysParams struct {
 	KdfSalt            []byte
 	WrappedKeyPassword []byte
 	WrappedKeyRecovery []byte
+	VerifierHash       []byte
 }
 
 func (q *Queries) CreateUserKeys(ctx context.Context, arg CreateUserKeysParams) (UserKey, error) {
@@ -33,6 +34,7 @@ func (q *Queries) CreateUserKeys(ctx context.Context, arg CreateUserKeysParams) 
 		arg.KdfSalt,
 		arg.WrappedKeyPassword,
 		arg.WrappedKeyRecovery,
+		arg.VerifierHash,
 	)
 	var i UserKey
 	err := row.Scan(
@@ -44,12 +46,13 @@ func (q *Queries) CreateUserKeys(ctx context.Context, arg CreateUserKeysParams) 
 		&i.WrappedKeyRecovery,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VerifierHash,
 	)
 	return i, err
 }
 
 const getUserKeys = `-- name: GetUserKeys :one
-SELECT clerk_user_id, version, kdf_params, kdf_salt, wrapped_key_password, wrapped_key_recovery, created_at, updated_at
+SELECT clerk_user_id, version, kdf_params, kdf_salt, wrapped_key_password, wrapped_key_recovery, created_at, updated_at, verifier_hash
 FROM user_keys
 WHERE clerk_user_id = $1
 `
@@ -66,6 +69,7 @@ func (q *Queries) GetUserKeys(ctx context.Context, clerkUserID string) (UserKey,
 		&i.WrappedKeyRecovery,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VerifierHash,
 	)
 	return i, err
 }
@@ -85,19 +89,42 @@ func (q *Queries) HasUserKeys(ctx context.Context, clerkUserID string) (bool, er
 	return exists, err
 }
 
+const setKeyVerifier = `-- name: SetKeyVerifier :execrows
+UPDATE user_keys
+SET verifier_hash = $1
+WHERE clerk_user_id = $2
+AND verifier_hash IS NULL
+`
+
+type SetKeyVerifierParams struct {
+	VerifierHash []byte
+	ClerkUserID  string
+}
+
+func (q *Queries) SetKeyVerifier(ctx context.Context, arg SetKeyVerifierParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setKeyVerifier, arg.VerifierHash, arg.ClerkUserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updatePasswordKey = `-- name: UpdatePasswordKey :one
 UPDATE user_keys
 SET kdf_params = $1,
 kdf_salt = $2,
-wrapped_key_password = $3
-WHERE clerk_user_id = $4
-RETURNING clerk_user_id, version, kdf_params, kdf_salt, wrapped_key_password, wrapped_key_recovery, created_at, updated_at
+wrapped_key_password = $3,
+verifier_hash = COALESCE(verifier_hash, $4::bytea)
+WHERE clerk_user_id = $5
+AND (verifier_hash IS NULL OR verifier_hash = $4::bytea)
+RETURNING clerk_user_id, version, kdf_params, kdf_salt, wrapped_key_password, wrapped_key_recovery, created_at, updated_at, verifier_hash
 `
 
 type UpdatePasswordKeyParams struct {
 	KdfParams          []byte
 	KdfSalt            []byte
 	WrappedKeyPassword []byte
+	VerifierHash       []byte
 	ClerkUserID        string
 }
 
@@ -106,6 +133,7 @@ func (q *Queries) UpdatePasswordKey(ctx context.Context, arg UpdatePasswordKeyPa
 		arg.KdfParams,
 		arg.KdfSalt,
 		arg.WrappedKeyPassword,
+		arg.VerifierHash,
 		arg.ClerkUserID,
 	)
 	var i UserKey
@@ -118,6 +146,7 @@ func (q *Queries) UpdatePasswordKey(ctx context.Context, arg UpdatePasswordKeyPa
 		&i.WrappedKeyRecovery,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VerifierHash,
 	)
 	return i, err
 }

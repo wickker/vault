@@ -34,13 +34,18 @@ func validPasswordUpdate() map[string]any {
 	return b
 }
 
+func validVerifier() string {
+	return base64.StdEncoding.EncodeToString([]byte(strings.Repeat("\xff", 32)))
+}
+
 func TestKeyBundleContract(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.Use(ginmiddleware.OapiRequestValidator(getSwagger()))
+	router.Use(ginmiddleware.OapiRequestValidatorWithOptions(getSwagger(), &ginmiddleware.Options{ErrorHandler: validationErrorHandler}))
 	accept := func(c *gin.Context) { c.Status(http.StatusNoContent) }
 	router.POST("/protected/keys", accept)
 	router.PUT("/protected/keys/password", accept)
+	router.PUT("/protected/keys/verifier", accept)
 
 	tests := []struct {
 		name   string
@@ -66,6 +71,27 @@ func TestKeyBundleContract(t *testing.T) {
 		{"extra field", http.MethodPost, "/protected/keys", validBundle(), func(b map[string]any) { b["vault_key"] = "plaintext" }, http.StatusBadRequest},
 		{"valid password update", http.MethodPut, "/protected/keys/password", validPasswordUpdate(), func(map[string]any) {}, http.StatusNoContent},
 		{"password update touching recovery copy", http.MethodPut, "/protected/keys/password", validPasswordUpdate(), func(b map[string]any) { b["wrapped_key_recovery"] = b["wrapped_key_password"] }, http.StatusBadRequest},
+		{"create with verifier", http.MethodPost, "/protected/keys", validBundle(), func(b map[string]any) { b["verifier"] = validVerifier() }, http.StatusNoContent},
+		{"create with verifier of 31 bytes", http.MethodPost, "/protected/keys", validBundle(), func(b map[string]any) {
+			b["verifier"] = base64.StdEncoding.EncodeToString(make([]byte, 31))
+		}, http.StatusBadRequest},
+		{"create with verifier of 33 bytes", http.MethodPost, "/protected/keys", validBundle(), func(b map[string]any) {
+			b["verifier"] = base64.StdEncoding.EncodeToString(make([]byte, 33))
+		}, http.StatusBadRequest},
+		{"create with verifier in url-safe base64", http.MethodPost, "/protected/keys", validBundle(), func(b map[string]any) {
+			b["verifier"] = base64.URLEncoding.EncodeToString([]byte(strings.Repeat("\xff", 32)))
+		}, http.StatusBadRequest},
+		{"create with verifier padding bits set", http.MethodPost, "/protected/keys", validBundle(), func(b map[string]any) {
+			b["verifier"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB="
+		}, http.StatusBadRequest},
+		{"create with has_verifier", http.MethodPost, "/protected/keys", validBundle(), func(b map[string]any) { b["has_verifier"] = true }, http.StatusBadRequest},
+		{"password update with verifier", http.MethodPut, "/protected/keys/password", validPasswordUpdate(), func(b map[string]any) { b["verifier"] = validVerifier() }, http.StatusNoContent},
+		{"password update with verifier of 16 bytes", http.MethodPut, "/protected/keys/password", validPasswordUpdate(), func(b map[string]any) {
+			b["verifier"] = base64.StdEncoding.EncodeToString(make([]byte, 16))
+		}, http.StatusBadRequest},
+		{"set verifier", http.MethodPut, "/protected/keys/verifier", map[string]any{"verifier": validVerifier()}, func(map[string]any) {}, http.StatusNoContent},
+		{"set verifier without a verifier", http.MethodPut, "/protected/keys/verifier", map[string]any{}, func(map[string]any) {}, http.StatusBadRequest},
+		{"set verifier with an extra field", http.MethodPut, "/protected/keys/verifier", map[string]any{"verifier": validVerifier()}, func(b map[string]any) { b["x"] = 1 }, http.StatusBadRequest},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

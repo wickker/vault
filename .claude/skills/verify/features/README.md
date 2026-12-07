@@ -36,5 +36,5 @@ Each feature file starts with a title and one paragraph about what the user sees
 - [Categories](./categories.md) covers create, list, update, and delete.
 - [Items](./items.md) covers create, list with search, filter, and sort, update, and delete. Deleting an item also deletes its records.
 - [Records](./records.md) covers the secrets: create, read, update, delete, and encryption at rest. Categories, items, and records each have an `enc_version`: 1 for server-side encryption, 2 for names and values that the browser encrypted.
-- [Key bundle](./keys.md) covers storing and reading the wrapped vault keys, and the bundle format that the frontend must send.
+- [Key bundle](./keys.md) covers storing and reading the wrapped vault keys, the bundle format that the frontend must send, and the verifier that gates key replacement.
 - [Migration](./migration.md) covers the 409 on version 1 writes once a user has a key bundle, and `GET /migration/status`.

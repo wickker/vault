@@ -44,7 +44,7 @@ func main() {
 
 	router := setupGin(envCfg)
 
-	protectedRoutes := router.Group("protected", middleware.Auth(envCfg.FrontendOrigins), ginmiddleware.OapiRequestValidator(getSwagger()))
+	protectedRoutes := router.Group("protected", middleware.Auth(envCfg.FrontendOrigins), ginmiddleware.OapiRequestValidatorWithOptions(getSwagger(), &ginmiddleware.Options{ErrorHandler: validationErrorHandler}))
 	vaultService := services.NewVaultService(queries, pool, envCfg.EncryptionKey)
 	vaultHandler := openapi.NewStrictHandler(vaultService, nil)
 	openapi.RegisterHandlersWithOptions(protectedRoutes, vaultHandler, openapi.GinServerOptions{
@@ -87,6 +87,10 @@ func setupGin(envCfg config.EnvConfig) *gin.Engine {
 		c.JSON(http.StatusOK, "Vault is up!")
 	})
 
+	r.NoRoute(func(c *gin.Context) {
+		c.JSON(http.StatusNotFound, openapi.Error{Message: "not found"})
+	})
+
 	return r
 }
 
@@ -105,13 +109,28 @@ func gracefulShutdown(server *http.Server) {
 	}
 }
 
-func errorHandler(c *gin.Context, err error, statusCode int) {
-	logger := log.Logger
+func requestLogger(c *gin.Context) zerolog.Logger {
 	if l, ok := c.Get("logger"); ok {
 		if rl, ok := l.(zerolog.Logger); ok {
-			logger = rl
+			return rl
 		}
 	}
+	return log.Logger
+}
+
+func validationErrorHandler(c *gin.Context, message string, statusCode int) {
+	logger := requestLogger(c)
+	logger.Warn().Str("method", c.Request.Method).Int("status", statusCode).Str("validator", message).Msg("Request failed OpenAPI validation.")
+
+	clientMessage := "invalid request"
+	if statusCode == http.StatusNotFound {
+		clientMessage = "not found"
+	}
+	c.AbortWithStatusJSON(statusCode, openapi.Error{Message: clientMessage})
+}
+
+func errorHandler(c *gin.Context, err error, statusCode int) {
+	logger := requestLogger(c)
 	logger.Err(err).Str("method", c.Request.Method).Msg("Error occurred on request.")
 
 	message := err.Error()
