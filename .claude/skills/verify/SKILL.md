@@ -139,7 +139,7 @@ The Clerk test users stay, because the next run uses them again. To delete them,
 
 Keep this section true. A PR that changes the result of a journey also updates this section. `.github/scripts/check-docs.sh` asks for that update when a PR changes the auth code, a service, or a schema.
 
-These results are from 2026-12-06, on `feat/key-verifier-gate`, cut from `main` at 350c9e7. Every journey ran in one pass, in the order listed under Drive, on one fresh database. `keys.sh` ran last.
+These results are from 2026-12-08, on `fix/verifier-idempotent`, cut from `main` at 940ec74. Every journey ran in one pass, in the order listed under Drive, on one fresh database, with `keys.sh` last. In that pass one `migration.sh` call got 401 after a 5.7 s token check, and the steps after it failed. A second pass on a fresh database ran `migration.sh`, `verifier.sh` and `keys.sh`, and all three passed.
 
 - `journeys/auth.sh` passes. Tokens with no `azp`, `azp=http://localhost` or `azp=https://evil.example` get 401.
 - `journeys/cross-user.sh` passes. Every call by user B on user A's IDs gets `404 {"message":"not found"}`, and A's data is unchanged.
