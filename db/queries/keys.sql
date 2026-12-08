@@ -23,7 +23,7 @@ RETURNING *;
 UPDATE user_keys
 SET verifier_hash = $1
 WHERE clerk_user_id = $2
-AND verifier_hash IS NULL;
+AND (verifier_hash IS NULL OR verifier_hash = $1);
 
 
 -- name: HasUserKeys :one
