@@ -1,6 +1,6 @@
 # Authentication
 
-Every `/protected` call needs a valid Clerk session token that Clerk issued to the Vault frontend. The API must return 401 for a token from another origin, a token with no origin, and a call with no token. `GET /` is the health check, and it needs no token.
+Every call to a route in `openapi/openapi.yaml` under `/protected` needs a valid Clerk session token that Clerk issued to the Vault frontend. The API must return 401 for a token from another origin, a token with no origin, and a call with no token. `GET /` is the health check, and it needs no token.
 
 ## Sub-features
 
@@ -35,4 +35,4 @@ Steps:
 - A token expires after 60 seconds. Get each token through `api.sh` or `token.sh` just before the call. An old copied token gets 401 for the wrong reason.
 - The `missing` variant comes from the Clerk Backend API. It is a real token with a valid signature. A 200 for it is a real security hole.
 - `middleware/auth.go` splits `FRONTEND_ORIGINS` on commas and accepts an `azp` only when it equals one entry exactly. Case and substrings don't match.
-- `main.go` attaches the auth middleware to the `protected` route group. A route registered outside that group gets no auth check.
+- `main.go` attaches the auth middleware to the `protected` route group. A route registered outside that group gets no auth check. A `/protected` path that matches no spec route is not in the group either: `curl -s localhost:9000/protected/nope` gets `404 {"message":"not found"}` with no token, not 401.

@@ -7,7 +7,7 @@ Each user has one key bundle: two wrapped copies of a random vault key, plus wha
 - `keys-get`: Read the caller's bundle. 404 until the caller creates one.
 - `keys-create`: Create the bundle once. A second create gets 409.
 - `keys-replace-password`: Replace the password copy, its salt, and its KDF parameters. The recovery copy stays. The frontend uses this for a password change and for recovery. Once the bundle has a verifier, the call must carry it.
-- `keys-verifier`: Set the bundle's verifier once with `PUT /keys/verifier`. The first write wins.
+- `keys-verifier`: Set the bundle's verifier with `PUT /keys/verifier`. The first write wins. Sending the same verifier again gets 204, and a different one gets 409.
 
 ## Bundle format, version 1
 
@@ -70,7 +70,7 @@ The verifier gate has its own journey, `journeys/verifier.sh`. It runs before `k
 - **Gate.** A's `PUT /keys/password` with a wrong, missing or B's verifier gets `403 {"message":"forbidden"}`. `GET /keys` and the row are the same before and after. The right verifier gets 200 and the row holds the new salt and password copy.
 - **Backfill.** B's `PUT /keys/password` with no verifier gets 200 and `has_verifier` stays false. `PUT /keys/verifier` gets 204, the same verifier again gets 204 with the hash unchanged, a different one gets `409 {"message":"verifier already set"}` with the hash unchanged, then `PUT /keys/password` gets 403 without it and 200 with it. After B's row is deleted and recreated without a verifier, `PUT /keys/password` with one gets 200 and `has_verifier: true`.
 - **Isolation.** A's `verifier_hash` is unchanged after all of B's calls, and B's calls with A's verifier get 403.
-- **Error bodies.** A malformed `PUT /keys/password` body gets `400 {"message":"invalid request"}` with an `X-Request-Id` header. `GET /nope` gets `404 {"message":"not found"}`.
+- **Error bodies.** A malformed `PUT /keys/password` body gets `400 {"message":"invalid request"}` with an `X-Request-Id` header. `GET /nope` gets `404 {"message":"not found"}`. `PUT /keys/verifier` with a 31-byte verifier or an extra field gets 400, and so does `POST /keys` with a `has_verifier` field.
 - **Logs.** `server.log` contains no verifier or hash, and each 403 line has a user ID.
 
 To drive one call by hand, build a bundle with `openssl rand 60 | openssl base64 -A` for each wrapped key and `openssl rand 16 | openssl base64 -A` for the salt.
@@ -80,5 +80,5 @@ To drive one call by hand, build a bundle with `openssl rand 60 | openssl base64
 - Version 1 writes get 409 for every user, with or without a bundle. See [Migration](./migration.md).
 - `openssl rand -base64 60` wraps its output at 64 characters. The newline breaks the 80-character pattern and gets 400. Use `openssl rand 60 | openssl base64 -A`.
 - The journey needs an empty `user_keys` table. Run `down.sh` and `up.sh` before you run it again.
-- A bundle with no `verifier_hash` (made before the gate, or by a client that sent none) is as open as before: any valid Clerk session can replace its password copy, or set the first verifier. The first verifier written wins, from `PUT /keys/verifier` or `PUT /keys/password`. Once set, it never changes.
+- A bundle with no `verifier_hash` (made before the gate, or by a client that sent none) is as open as before: any valid Clerk session can replace its password copy, or set the first verifier. The first verifier written wins, from `POST /keys`, `PUT /keys/verifier` or `PUT /keys/password`. Once set, it never changes.
 - Postgres `encode(..., 'base64')` inserts a newline every 76 characters. Compare in hex.

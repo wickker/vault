@@ -9,7 +9,7 @@ A user groups items into categories. Each category has a name and a color. The u
 - `cat-update`: Change the name or the color.
 - `cat-delete`: Soft-delete a category that has no items.
 - `cat-default-migration`: `db/schemas/v5.sql` gives every user whose live items point at another user's category a version 1 "Default" (`#F4C578`) and repoints those items at it. It only inserts and updates, and a second run changes nothing.
-- `cat-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A write without `enc_version` is version 1 and gets 409. Every response carries the row's `enc_version`.
+- `cat-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A write without `enc_version` is version 1 and gets 409. `enc_version` 3 gets 400 from the OpenAPI enum. Every response carries the row's `enc_version`.
 
 ## How to get to it (user POV)
 
