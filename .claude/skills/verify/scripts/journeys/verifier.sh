@@ -85,7 +85,9 @@ check "has_verifier stays" "$(jq -r .has_verifier <<<"$LAST")" false
 check "db verifier_hash" "$(row "$B_ID" | cut -d'|' -f3)" null
 expect 204 b-set-verifier b good PUT /keys/verifier "{\"verifier\":\"$VB\"}"
 check "db verifier_hash is SHA-256 of B's verifier" "$(row "$B_ID" | cut -d'|' -f3)" "$(sha_hex "$VB")"
-expect 409 b-set-verifier-again b good PUT /keys/verifier "{\"verifier\":\"$WRONG\"}"
+expect 204 b-set-same-verifier-again b good PUT /keys/verifier "{\"verifier\":\"$VB\"}"
+check "db verifier_hash unchanged by the same verifier" "$(row "$B_ID" | cut -d'|' -f3)" "$(sha_hex "$VB")"
+expect 409 b-set-other-verifier b good PUT /keys/verifier "{\"verifier\":\"$WRONG\"}"
 check "409 body" "$LAST" '{"message":"verifier already set"}'
 check "db verifier_hash still B's first" "$(row "$B_ID" | cut -d'|' -f3)" "$(sha_hex "$VB")"
 expect 403 b-password-no-verifier-now b good PUT /keys/password "$(password_update)"

@@ -555,7 +555,7 @@ paths:
   /keys/verifier:
     put:
       operationId: SetKeyVerifier
-      description: Sets the verifier only where the bundle has none. 409 if one is set.
+      description: Sets the verifier where the bundle has none. The same verifier again is a no-op that returns 204. 409 if a different one is set.
       requestBody:
         required: true
         content:
