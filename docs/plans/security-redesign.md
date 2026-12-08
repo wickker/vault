@@ -1,69 +1,43 @@
 # Vault security redesign plan
 
-## Status: released 2026-12-04, three PRs left
+## Status: done 2026-12-08
 
-- PRs 0 to 18 are merged and released to production on 2026-12-04. The [shipped PRs](#shipped-prs) table links each one.
-- Left to do: PR 19 (verifier gate), PR 20 (delete server-side encryption), PR 21 (Gin release mode), the owner tasks, and the open bug [wickker/vault#19](https://github.com/wickker/vault/issues/19).
+- Every PR in this plan is merged and deployed. The [shipped PRs](#shipped-prs) table links each one.
+- Two owner tasks remain: 2FA on the dashboards, and MFA in Clerk.
 - The explainer and the screens live in Brain at `Wiki/Personal/Projects/Vault/`: `security-redesign-explainer.html` and `security-redesign-hifis.html`. The "Plans and design files" section of `CLAUDE.md` says how plans and their HTML are kept.
 
 ### The production release
 
-1. Neon restore branch `pre-security-redesign-2026-12-04` was created first. It expires on 2026-12-11.
+1. Neon restore branch `pre-security-redesign-2026-12-04` was created first. It expires on 2026-12-11, and it holds version 1 ciphertext that only the old `ENCRYPTION_KEY` opens. The owner keeps a copy of that key until then.
 2. `v3.sql`, `v4.sql` and `v5.sql` ran on Neon `main` as `neondb_owner`. `v5.sql` reported INSERT 4, UPDATE 47.
 3. [wickker/vault#23](https://github.com/wickker/vault/pull/23) merged `release/security-redesign` into `main`. Railway deployed 5ba61bc.
 4. [wickker/vaultfrontend#29](https://github.com/wickker/vaultfrontend/pull/29) merged `release/security-redesign` into `main`. Sevalla deployed 4a24f3a.
 
-At release, production had 150 live version 1 rows across 5 Clerk users. Later on 2026-12-04 the owner's account finished migrating, and the owner had every other user's rows soft-deleted (12 rows; Clerk accounts left as they are). Live version 1 rows reached zero that day, so PR 20's 30-day wait ends 2027-01-03.
+At release, production had 150 live version 1 rows across 5 Clerk users. Later on 2026-12-04 the owner's account finished migrating, and the owner had every other user's rows soft-deleted (12 rows; Clerk accounts left as they are). Live version 1 rows reached zero that day.
+
+### After the release
+
+1. 2026-12-06: PR 21 put production Gin in release mode. The deploy logs show no `[GIN-debug]` lines.
+2. 2026-12-07: `v6.sql` ran on Neon `main` as `neondb_owner`, then PR 19a merged.
+3. 2026-12-08: PR 19b merged. The owner unlocked once with the new frontend, and the owner's bundle then had its verifier.
+4. 2026-12-08: with the owner's yes, every soft-deleted row on Neon `main` was hard-deleted as `neondb_owner`: 47 records, 30 items and 6 categories. Zero version 1 rows of any kind remained.
+5. 2026-12-08: PR 20 merged without the plan's 30-day wait (see Decisions), and `ENCRYPTION_KEY` was deleted from Railway.
 
 ## Owner tasks outside the PRs
 
 - [ ] Turn on 2FA for the Railway, Neon, Clerk dashboard, and GitHub accounts.
 - [ ] In the Clerk dashboard, allow users to add MFA, and turn it on for your own account.
-- [ ] Set `GIN_MODE=release` in Railway's variables for the `vault` service, so production stops running Gin in debug mode before PR 21 lands. Found 2026-12-04 during the release: the Railway logs print Gin's debug route table and warnings.
 - [x] Neon role `vault_app` has only `SELECT`, `INSERT`, and `UPDATE` on the app tables, plus `USAGE` on their sequences. Default privileges give it the same on new tables owned by `neondb_owner`. Railway's `DATABASE_URL` uses it. Done 2026-12-02. Two rules follow from it: apply migrations as `neondb_owner`, and keep every delete soft, because the app role has no `DELETE`.
 
-## Remaining PRs
+### Fixed bug
 
-| PR | Repo | Title | Waits for | Review gate |
-| --- | --- | --- | --- | --- |
-| 19 | both | Verifier gate on `PUT /keys/password` | 16 (merged) | yes |
-| 20 | vault | `chore(crypto): delete server-side encryption and ENCRYPTION_KEY` | 15 (merged), and zero v1 rows for 30 days | |
-| 21 | vault | `fix(server): run Gin in release mode outside dev` | none, targets `main` | |
-
-The vault verify instance uses fixed port 9000 and the container name `vault-verify-pg`. Only one live check can run at a time, across both repos and all worktrees. Before a live check, list the other Claude sessions and tell them you are using port 9000.
-
-### PR 19: `feat(keys): verifier gate on key replacement`
-
-- [ ] Depends on: PR 16.
-- [ ] Change: at setup the browser derives two verifiers with HKDF, one from the password key and one from the recovery key, and sends both. The server stores a hash of each. `PUT /keys/password` requires either verifier: the password one for a password change, the recovery one for recovery. Failed checks are rate-limited per user. Item and category deletes stay ungated soft deletes.
-- [ ] Live: a session that has a valid Clerk token but a wrong verifier gets 403 on `PUT /keys/password`, and the stored bundle is unchanged.
-- [ ] Also fix (backend): a request that fails OpenAPI validation gets a plain "internal error" body with no request ID, but the docs say every 500 carries one. Return a 400 with `openapi.Error` and the `X-Request-Id`, through the same error helper as the handlers. PR 19 adds the verifier fields to `PUT /keys/password`, so a bad body there hits this path. Found by the PR 18 sync.
-- [ ] Also fix (frontend): when the `GET /keys` query fails, the unlock screen spins forever. Show an error toast and a Retry button instead of the spinner.
-- [ ] Live: a `PUT /keys/password` with a malformed body gets 400 with a JSON `message` and an `X-Request-Id` header. With the API stopped, `/unlock` shows the toast and Retry, and Retry loads the screen once the API is back.
-- [ ] Review gate: the owner reviews before merge.
-
-### PR 20: `chore(crypto): delete server-side encryption and ENCRYPTION_KEY`
-
-- [ ] Depends on: PR 15, and `GET /migration/status` reports zero version 1 rows for every user for 30 days. The 30 days cover Neon's longest history window, which keeps old CBC ciphertext.
-- [ ] Change: delete `utils.Encrypt`, `utils.Decrypt`, the version 1 code paths, and `EncryptionKey` from `config/config.go`. Then the owner deletes `ENCRYPTION_KEY` from Railway.
-- [ ] Live: the full backend and frontend feature maps pass with `ENCRYPTION_KEY` unset.
-
-### PR 21: `fix(server): run Gin in release mode outside dev`
-
-- [ ] Depends on: nothing. Branch from `main` and target `main`, apart from the security stack.
-- [ ] Change: in `setupGin` in `main.go`, call `gin.SetMode(gin.ReleaseMode)` before `gin.Default()` unless `envCfg.IsDev()`. A `GIN_MODE` variable, when set, still wins. Production then runs in release mode even if the Railway variable is removed.
-- [ ] Before merging: confirm Railway's `ENV` is set to something other than `dev`, because `ENV` defaults to `dev` and the fix keys off it. Read it in the Railway dashboard, and leave the other variables unread.
-- [ ] Unit: a test that `setupGin` with `ENV=prod` leaves `gin.Mode()` at `release`, and with `ENV=dev` at `debug`.
-- [ ] Live: after the Railway deploy, the logs show no `[GIN-debug]` lines and `GET /` still returns 200.
-
-### Open bug
-
-[wickker/vault#19](https://github.com/wickker/vault/issues/19): an overlong category color gives 500, not 400. The PR 6 live pass found it.
+[wickker/vault#19](https://github.com/wickker/vault/issues/19): an overlong category color gave 500, not 400. Fixed by [wickker/vault#25](https://github.com/wickker/vault/pull/25) on 2026-12-05.
 
 ## What stays unproven
 
 - The Argon2id parameters on real low-end phones. PR 9 measured a throttled desktop Chrome only.
 - A hostile host that serves modified frontend JavaScript can still read secrets at unlock. This plan does not cover that threat.
+- A bundle made before the verifier gate has no verifier until its owner next unlocks or recovers. In that window a stolen Clerk session can set its own verifier and replace the password copy. The owner then can't unlock with the master password. The recovery key still unwraps the vault key, but the recover flow can't save a new password, because the stored verifier is the attacker's. Nothing short of a database edit restores the password path. The owner's bundle closed this window on 2026-12-08. Another user's old bundle stays open to it until that user unlocks.
 
 ## What the redesign changed
 
@@ -73,17 +47,18 @@ Before the redesign, the server encrypted every record value with one key from `
 - Each user has a random vault key. The server stores two wrapped copies of it. A key from the user's master password (Argon2id) wraps one copy. A recovery key that the user saves at setup wraps the other copy.
 - A forgotten master password is recoverable with the recovery key. Losing both is not recoverable. That is the cost of a server that cannot read secrets.
 - A hardening pass fixed the `azp` hole, logs that could leak plaintext, ownership errors that returned 500, and a legacy decrypt that could panic.
-- `ENCRYPTION_KEY` goes once every user has migrated. That is PR 20.
+- The server holds no encryption key. PR 20 deleted `ENCRYPTION_KEY` and the server-side encryption code.
+- Replacing the password copy of the vault key needs a verifier that only the master password or the recovery key can produce, so a stolen Clerk session can't lock the owner out.
 
 ### How the pieces fit
 
-- **Key bundle.** `user_keys` holds one row per `clerk_user_id`: `wrapped_key_password`, `wrapped_key_recovery`, `kdf_salt`, and `kdf_params`. `GET /keys` returns the caller's bundle or 404. `POST /keys` creates it once and returns 409 if one exists. `PUT /keys/password` replaces the password copy, salt, and parameters, and leaves the recovery copy alone. The bundle format is fixed in `.claude/skills/verify/features/keys.md`.
-- **Two row versions.** `categories`, `items`, and `records` carry `enc_version`. Version 1 rows are encrypted by the server with `utils.Encrypt`. The server stores and returns version 2 rows exactly as sent, so search, the category filter, and sort run in the browser.
-- **Migration.** Once a user has a key bundle, the API rejects version 1 writes from that user with 409 and a message that tells the user to reload. Version 1 reads keep working. `GET /migration/status` returns the caller's count of version 1 rows. After unlock, the browser re-encrypts version 1 rows one at a time as version 2, reads each back to compare, and lists any row it skips.
+- **Key bundle.** `user_keys` holds one row per `clerk_user_id`: `wrapped_key_password`, `wrapped_key_recovery`, `kdf_salt`, `kdf_params`, and `verifier_hash`. `GET /keys` returns the caller's bundle with `has_verifier`, never the hash, or 404. `POST /keys` creates it once and returns 409 if one exists. `PUT /keys/password` replaces the password copy, salt, and parameters, and leaves the recovery copy alone. The bundle format is fixed in `.claude/skills/verify/features/keys.md`.
+- **Verifier.** The browser derives it from the raw vault key: `HKDF-SHA256(ikm = vault key, salt = empty, info = "vault-key-v1:verifier")`, 32 bytes, sent as base64. The server stores `SHA-256(verifier)`. Once a bundle has a verifier, `PUT /keys/password` must carry the same one, or it gets 403 and the bundle stays unchanged. A bundle without one takes the first verifier sent, from `PUT /keys/password` or `PUT /keys/verifier`. `PUT /keys/verifier` returns 204 when it sets the verifier or gets the stored one again, 409 for a different one, and 404 with no bundle. The browser sends it at setup, after an unlock of a bundle without one, and at recovery.
+- **Row versions.** `categories`, `items`, and `records` carry `enc_version`. The server stores and returns rows exactly as sent, so search, the category filter, and sort run in the browser. Every write must be version 2. A version 1 write, or one with no version, gets 409 and a message that tells the user to reload. Version 1 rows from before the redesign are gone from production. `GET /migration/status` returns the caller's count of version 1 rows. After unlock, the browser re-encrypts any version 1 row it finds as version 2.
 - **Field encryption.** Each field uses AES-GCM with a fresh nonce. The additional data binds the user, table, row ID, field, and version.
 - **Argon2id.** At least 19 MiB, 2 passes, and 1 lane, the OWASP starting point. Deriving and unwrapping took 19 ms unthrottled and 78 ms at 4x CPU throttle (M3, Chrome 155, median of 7), so the defaults stayed.
 - **Lock.** The unwrapped vault key lives in React state only. The vault locks on reload, on sign-out, and after 15 minutes without input, the same default as Bitwarden's web vault. `VITE_AUTO_LOCK_SECONDS` sets the idle timeout, default 900.
-- **Errors.** Every handler 4XX and 5XX goes through the helpers in `services/responses.go`. A handler 5XX says `internal error (request ID <id>)`. Every 401 says `unauthorized`. PR 19 brings OpenAPI validation failures onto the same path.
+- **Errors.** Every handler 4XX and 5XX goes through the helpers in `services/responses.go`. A handler 5XX says `internal error (request ID <id>)`. Every 401 says `unauthorized`. A request that fails OpenAPI validation gets 400 `invalid request`, and an unknown path gets 404 `not found`, both as `openapi.Error`.
 - **PWA updates.** The app checks for a new service worker every hour and when the tab becomes visible. Without that, an installed PWA kept running old code and its version 1 writes got 409.
 
 ## Decisions
@@ -93,7 +68,11 @@ Before the redesign, the server encrypted every record value with one key from `
 - The PWA `registerType: 'autoUpdate'` change waits for the frontend pruning pass. It is out of this plan.
 - **Salt: one per master password, stored on the server.** Argon2id's salt is 16 random bytes in `user_keys.kdf_salt`, returned by `GET /keys`. It is not a secret. A password change or a recovery sends a new random salt with the new password copy. Record fields use a fresh AES-GCM nonce per encryption, never the salt. The recovery key is 128 random bits, so it goes through HKDF with no salt and no Argon2id.
 - **Screen spec: `security-redesign-hifis.html`.** It fixes each screen's route, copy, accessible names, test ids, and layout. The frontend verify skill's feature files drive the screens by those handles. A change to a handle updates the hifis and the feature file in the same PR. PRs 10, 11, 15 and 16 were built to the explainer's earlier "New screens" section, which was not to scale.
-- **Verifier gate: yes, on key replacement only.** The owner agreed on 2026-12-02. `PUT /keys/password` requires a value that the browser derives from the master password or the recovery key. It stops a stolen Clerk session from overwriting the wrapped keys and locking the owner out. It does not stop a hostile server. Bitwarden and Proton check a password proof on the server for key and account changes. No major vendor re-prompts for a single item delete by default, and Vault's deletes are already soft. Export runs in the browser, so a server check can't gate it. PR 19 holds it.
+- **Verifier gate: yes, on key replacement only.** The owner agreed on 2026-12-02. `PUT /keys/password` requires a value that only the master password or the recovery key can produce (see the next entry for how it is derived). It stops a stolen Clerk session from overwriting the wrapped keys and locking the owner out. It does not stop a hostile server. Bitwarden and Proton check a password proof on the server for key and account changes. No major vendor re-prompts for a single item delete by default, and Vault's deletes are already soft. Export runs in the browser, so a server check can't gate it.
+- **Verifier: one, derived from the vault key.** The owner approved it on 2026-12-06. It replaces the two-verifier design (one from the password key, one from the recovery key). Every flow that sends the verifier (setup, unlock, recovery) holds the raw vault key at that moment, so one verifier proves what two would. It never changes, because a password change rewraps the same vault key. The two-verifier design had to rotate the password verifier on every password change and store two hashes. A stolen Clerk session has neither the password nor the recovery key, so it can't derive either version.
+- **No rate limit on the verifier check.** Decided 2026-12-06. The verifier is 32 bytes derived from the vault key, so guessing it is as hard as guessing an AES-256 key, and a limit of 5 tries changes nothing. A wrong password or recovery key fails in the browser before any request, so only a client without the vault key ever gets 403. A limiter would add code, an in-memory count that resets on deploy and splits across instances, and a 429 screen, for no security. Each 403 is still logged with `user_id`.
+- **Verifier backfill: set once, first write wins.** The server has nothing from before the verifier gate to check a backfilled verifier against, so it accepts the first one, from `PUT /keys/verifier` or `PUT /keys/password`. The alternative was forcing every existing user through setup again, which loses their data. The owner approved it on 2026-12-06. Sending the stored verifier again returns 204, not 409, so a retried call after a lost reply succeeds (2026-12-08).
+- **PR 20 without the 30-day wait.** The owner decided on 2026-12-08. The 30 days were meant to cover Neon's history window, but the vault project keeps 6 hours of history. The owner was the only user with live rows, every soft-deleted row was hard-deleted first, and the owner's bundle had its verifier. The restore branch is the one remaining copy of version 1 ciphertext.
 
 ## Shipped PRs
 
@@ -120,5 +99,9 @@ Each PR's body and verifier comments hold its files, checks, and evidence. PRs 1
 | 16 | vaultfrontend | `feat(keys): recover with the recovery key` | [wickker/vaultfrontend#26](https://github.com/wickker/vaultfrontend/pull/26) |
 | 17 | vaultfrontend | `fix(pwa): check for app updates while the app stays open` | [wickker/vaultfrontend#27](https://github.com/wickker/vaultfrontend/pull/27) |
 | 18 | both | `docs(verify): end-of-phase sync of both verify skills` | [wickker/vault#22](https://github.com/wickker/vault/pull/22), [wickker/vaultfrontend#28](https://github.com/wickker/vaultfrontend/pull/28) |
+| 19a | vault | `feat(keys): verifier gate on key replacement` | [wickker/vault#27](https://github.com/wickker/vault/pull/27), then [wickker/vault#28](https://github.com/wickker/vault/pull/28) for the 204 |
+| 19b | vaultfrontend | `feat(keys): send the key verifier, retry a failed key load` | [wickker/vaultfrontend#34](https://github.com/wickker/vaultfrontend/pull/34) |
+| 20 | vault | `chore(crypto): delete server-side encryption and ENCRYPTION_KEY` | [wickker/vault#30](https://github.com/wickker/vault/pull/30) |
+| 21 | vault | `fix(server): run Gin in release mode outside dev` | [wickker/vault#26](https://github.com/wickker/vault/pull/26) |
 
-PRs 1 to 18 merged into `release/security-redesign` in each repo, and the release PRs above took them to `main`.
+PRs 1 to 18 merged into `release/security-redesign` in each repo, and the release PRs above took them to `main`. PRs 19a to 21 targeted `main` directly.

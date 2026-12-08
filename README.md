@@ -1,6 +1,6 @@
 # Vault
 
-The Go REST API behind Vault, a password and secrets manager. Users sign in with Clerk. Each user stores records under items, and groups items into categories. A record is a name and a value. Record values are encrypted before they reach the database.
+The Go REST API behind Vault, a password and secrets manager. Users sign in with Clerk. Each user stores records under items, and groups items into categories. A record is a name and a value. The browser encrypts names and values before they reach the API, and the API stores them as sent.
 
 This README covers setup and the everyday commands. The facts themselves live in the code, so this file points there instead of copying them:
 
