@@ -16,7 +16,7 @@ The Go REST API behind Vault, a personal password and secrets manager.
 - `db/schemas/`: migrations `vN.sql`, applied in order by hand with `psql`. Add a new `vN.sql` and don't edit old ones.
 - `db/queries/`: sqlc query files. `db/sqlc/` is generated.
 - `middleware/`: CORS, request ID and Clerk auth.
-- `utils/`: AES encryption and pgtype helpers.
+- `utils/`: pgtype helpers.
 
 ## Generated code
 

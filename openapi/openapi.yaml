@@ -589,7 +589,7 @@ paths:
       operationId: GetMigrationStatus
       responses:
         200:
-          description: How many of the caller's rows the server still encrypts as version 1
+          description: How many of the caller's live rows are still version 1
           content:
             application/json:
               schema:
