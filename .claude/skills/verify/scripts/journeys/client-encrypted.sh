@@ -48,16 +48,13 @@ check "record name, value and enc_version" "$(jq -r '.records[0] | .name, .value
 expect 200 read-categories a good GET /categories
 check "category read back" "$(jq -r --argjson c "$CAT" '.[] | select(.id==$c) | .name, .enc_version' <<<"$LAST" | paste -sd'|' -)" "$CAT_NAME|2"
 
-log "== a version 1 item holds a version 1 and a version 2 record"
-expect 201 create-v1-item a good POST /items "$(jq -cn --argjson c "$CAT" '{name:"plain-item-verify",category_id:$c}')"
-V1_ITEM="$(jq -r .id <<<"$LAST")"; check "missing enc_version means 1" "$(jq -r .enc_version <<<"$LAST")" 1
-expect 201 create-v1-record a good POST /records "$(jq -cn --argjson i "$V1_ITEM" '{name:"password",value:"hunter2-verify",item_id:$i}')"
-V1_REC="$(jq -r .id <<<"$LAST")"
-log "[v1-record] db value: $(psql_row "select enc_version || '|' || left(value,16) from records where id=$V1_REC")"
-check "v1 value is not stored as sent" "$(psql_row "select value = 'hunter2-verify' from records where id=$V1_REC")" f
+log "== a version 1 item holds a version 1 and a version 2 record, and reads return them as stored"
+read -r A_ID _ <<<"$("$S/token.sh" ensure-users | sed 's/[ab]=//g')"
+V1_ITEM="$(psql_row "insert into items (name, clerk_user_id, category_id, enc_version) values ('plain-item-verify', '$A_ID', $CAT, 1) returning id" | head -1)"
+V1_REC="$(psql_row "insert into records (name, value, item_id, enc_version) values ('password', 'legacy-stored-verify', $V1_ITEM, 1) returning id" | head -1)"
 expect 201 create-v2-record a good POST /records "$(jq -cn --arg v "$REC_VALUE" --argjson i "$V1_ITEM" '{name:"opaque",value:$v,item_id:$i,enc_version:2}')"
 expect 200 read-mixed a good GET "/records?itemId=$V1_ITEM"
-check "mixed read" "$(jq -r '.enc_version, (.records | map("\(.name)=\(.value)@\(.enc_version)") | join(","))' <<<"$LAST" | paste -sd'|' -)" "1|opaque=$REC_VALUE@2,password=hunter2-verify@1"
+check "mixed read" "$(jq -r '.enc_version, (.records | map("\(.name)=\(.value)@\(.enc_version)") | join(","))' <<<"$LAST" | paste -sd'|' -)" "1|opaque=$REC_VALUE@2,password=legacy-stored-verify@1"
 
 log "== a PUT with enc_version 2 moves a version 1 record to version 2"
 NEW_VALUE="$(opaque 64)"
@@ -65,20 +62,22 @@ expect 200 migrate-record a good PUT "/records/$V1_REC" "$(jq -cn --arg v "$NEW_
 check_stored migrated-value records value "$V1_REC" 2 "$NEW_VALUE"
 
 log "== search_phrase filters version 1 names only, version 2 rows always pass"
-expect 201 create-other-v1-item a good POST /items "$(jq -cn --argjson c "$CAT" '{name:"other-verify",category_id:$c}')"
+psql_row "insert into items (name, clerk_user_id, category_id, enc_version) values ('other-verify', '$A_ID', $CAT, 1)" >/dev/null
 expect 200 search a good GET "/items?search_phrase=plain&order_by=name_asc&category_id=$CAT"
 check "search returns the matching v1 item and the v2 item" "$(jq -r 'map(.id) | sort | join(",")' <<<"$LAST")" "$(printf '%s\n' "$ITEM" "$V1_ITEM" | sort -n | paste -sd, -)"
 
 log "== shape and length checks"
 expect 400 enc-version-3 a good POST /categories '{"name":"x","color":"#fff","enc_version":3}'
-expect 500 v1-name-over-255 a good POST /categories "$(jq -cn --arg n "$(printf 'n%.0s' {1..256})" '{name:$n,color:"#fff"}')"
+expect 409 v1-name-over-255 a good POST /categories "$(jq -cn --arg n "$(printf 'n%.0s' {1..256})" '{name:$n,color:"#fff"}')"
+check "the 409 carries the stale-client message" "$LAST" '{"message":"This version of Vault is out of date. Reload the app."}'
+check "the rejected name left no row" "$(psql_row "select count(*) from categories where char_length(name) = 256")" 0
 
 log "== user B cannot read A's version 2 record"
 expect 404 b-reads b good GET "/records?itemId=$ITEM"
 
 log "== server.log holds no sent value"
 leaks=0
-for v in "$REC_VALUE" "$NEW_VALUE" hunter2-verify; do grep -qF "$v" "$EV/server.log" && leaks=$((leaks + 1)); done
+for v in "$REC_VALUE" "$NEW_VALUE" legacy-stored-verify; do grep -qF "$v" "$EV/server.log" && leaks=$((leaks + 1)); done
 log "[server.log] values found: $leaks"
 check "no value in server.log" "$leaks" 0
 

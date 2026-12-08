@@ -34,14 +34,12 @@ done
 
 (cd "$REPO" && go build -o "$STATE/run/vault-server" .)
 cp "$REPO/openapi/openapi.yaml" "$STATE/run/openapi/openapi.yaml"
-[[ -f "$STATE/encryption_key" ]] || openssl rand -hex 16 > "$STATE/encryption_key"
 
 (
   cd "$STATE/run"
   ENV=dev \
   DATABASE_URL="$PG_URL" \
   FRONTEND_ORIGINS="$ALLOWED_ORIGIN" \
-  ENCRYPTION_KEY="$(cat "$STATE/encryption_key")" \
   CLERK_SECRET_KEY="$(clerk_secret)" \
   nohup ./vault-server > "$EV/server.log" 2>&1 &
   echo $! > "$STATE/server.pid"

@@ -77,7 +77,7 @@ To drive one call by hand, build a bundle with `openssl rand 60 | openssl base64
 
 ## Gotchas
 
-- Once a user has a bundle, version 1 writes by that user get 409. See [Migration](./migration.md). Run any journey that writes version 1 rows as A or B before `keys.sh`.
+- Version 1 writes get 409 for every user, with or without a bundle. See [Migration](./migration.md).
 - `openssl rand -base64 60` wraps its output at 64 characters. The newline breaks the 80-character pattern and gets 400. Use `openssl rand 60 | openssl base64 -A`.
 - The journey needs an empty `user_keys` table. Run `down.sh` and `up.sh` before you run it again.
 - A bundle with no `verifier_hash` (made before the gate, or by a client that sent none) is as open as before: any valid Clerk session can replace its password copy, or set the first verifier. The first verifier written wins, from `PUT /keys/verifier` or `PUT /keys/password`. Once set, it never changes.

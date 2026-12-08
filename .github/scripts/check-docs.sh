@@ -23,7 +23,7 @@ rule "^db/schemas/" "^$FEATURES_RE/" "Schema changed: update the feature files w
 rule "^middleware/auth\.go$" "^$FEATURES_RE/auth\.md$" "Auth changed: update $FEATURES_DIR/auth.md"
 rule "^(services/categories\.go|db/queries/categories\.sql)$" "^$FEATURES_RE/categories\.md$" "Categories changed: update $FEATURES_DIR/categories.md"
 rule "^(services/items\.go|db/queries/items\.sql)$" "^$FEATURES_RE/items\.md$" "Items changed: update $FEATURES_DIR/items.md"
-rule "^(services/records\.go|db/queries/records\.sql|utils/encryptionutils\.go)$" "^$FEATURES_RE/records\.md$" "Records or encryption changed: update $FEATURES_DIR/records.md"
+rule "^(services/records\.go|db/queries/records\.sql)$" "^$FEATURES_RE/records\.md$" "Records changed: update $FEATURES_DIR/records.md"
 rule "^(services/keys\.go|db/queries/keys\.sql)$" "^$FEATURES_RE/keys\.md$" "Key bundle changed: update $FEATURES_DIR/keys.md"
 rule "^config/config\.go$" "^CLAUDE\.md$" "Env config changed: update the Env section of CLAUDE.md"
 rule "^config/config\.go$" "^README\.md$" "Env config changed: update the .env block in README.md"
