@@ -31,5 +31,6 @@ Steps:
 ## Gotchas
 
 - B gets the same `404 {"message":"not found"}` for A's ID as for an ID that does not exist, so the response does not show whether the ID exists. `expect_reject` requires exactly that line.
+- Every attack body must carry `"enc_version":2`. Without it B gets `409`, because the version check runs before the ownership lookup, and the 404 path is never reached.
 - A call that gets an error but still changed data is a failure. Always run the check of A's data, not only the status checks.
 - Every read, update, and delete filters by `clerk_user_id` in SQL. Record queries join `items` to reach it. The `CreateRecord` insert has no owner filter, so `services/records.go` first loads the item with `GetItem`, which does. A query with no match returns `pgx.ErrNoRows`, and the handler turns that into 404. A change to any query needs the whole journey, not one route.
