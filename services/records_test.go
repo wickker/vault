@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/clerk/clerk-sdk-go/v2"
@@ -21,7 +20,6 @@ type fakeDB struct {
 	userID    string
 	okQueries int
 	failErr   error
-	hasKeys   bool
 	calls     int
 }
 
@@ -33,10 +31,7 @@ func (f *fakeDB) Query(context.Context, string, ...interface{}) (pgx.Rows, error
 	return emptyRows{}, nil
 }
 
-func (f *fakeDB) QueryRow(_ context.Context, sql string, _ ...interface{}) pgx.Row {
-	if strings.Contains(sql, "FROM user_keys") {
-		return fakeRow{hasKeys: f.hasKeys}
-	}
+func (f *fakeDB) QueryRow(_ context.Context, _ string, _ ...interface{}) pgx.Row {
 	f.calls++
 	if f.calls <= f.okQueries {
 		return fakeRow{userID: f.userID}
@@ -60,9 +55,8 @@ func (emptyRows) RawValues() [][]byte                          { return nil }
 func (emptyRows) Conn() *pgx.Conn                              { return nil }
 
 type fakeRow struct {
-	userID  string
-	hasKeys bool
-	err     error
+	userID string
+	err    error
 }
 
 func (r fakeRow) Scan(dest ...any) error {
@@ -71,8 +65,6 @@ func (r fakeRow) Scan(dest ...any) error {
 	}
 	for _, d := range dest {
 		switch p := d.(type) {
-		case *bool:
-			*p = r.hasKeys
 		case *int32:
 			*p = 1
 		case *string:
@@ -86,21 +78,18 @@ func TestRecordWritesLogUserIDAndNeverTheValue(t *testing.T) {
 	const userID = "user_leakcheck"
 	tests := []struct {
 		name      string
-		key       string
 		okQueries int
 		call      func(*VaultService, context.Context) error
 	}{
-		{"create, encrypt fails", "12345", 1, createRecord},
-		{"update, encrypt fails", "12345", 1, updateRecord},
-		{"create, insert fails", "0123456789abcdef", 1, createRecord},
-		{"update, update fails", "0123456789abcdef", 0, updateRecord},
+		{"create, insert fails", 1, createRecord},
+		{"update, update fails", 0, updateRecord},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out bytes.Buffer
 			ctx := context.WithValue(context.Background(), "logger", zerolog.New(&out))
 			ctx = context.WithValue(ctx, "user", &clerk.User{ID: userID})
-			svc := NewVaultService(sqlc.New(&fakeDB{userID: userID, okQueries: tt.okQueries}), nil, tt.key)
+			svc := NewVaultService(sqlc.New(&fakeDB{userID: userID, okQueries: tt.okQueries}), nil)
 
 			if err := tt.call(svc, ctx); err != nil {
 				t.Fatal(err)
@@ -117,9 +106,11 @@ func TestRecordWritesLogUserIDAndNeverTheValue(t *testing.T) {
 	}
 }
 
+var v2 = openapi.EncVersionClient
+
 func createRecord(svc *VaultService, ctx context.Context) error {
 	resp, err := svc.CreateRecord(ctx, openapi.CreateRecordRequestObject{
-		Body: &openapi.CreateRecordJSONRequestBody{Name: "password", Value: leakValue, ItemId: 1},
+		Body: &openapi.CreateRecordJSONRequestBody{Name: "password", Value: leakValue, ItemId: 1, EncVersion: &v2},
 	})
 	return expect500(resp, err)
 }
@@ -127,7 +118,7 @@ func createRecord(svc *VaultService, ctx context.Context) error {
 func updateRecord(svc *VaultService, ctx context.Context) error {
 	resp, err := svc.UpdateRecord(ctx, openapi.UpdateRecordRequestObject{
 		RecordId: 1,
-		Body:     &openapi.UpdateRecordJSONRequestBody{Name: "password", Value: leakValue},
+		Body:     &openapi.UpdateRecordJSONRequestBody{Name: "password", Value: leakValue, EncVersion: &v2},
 	})
 	return expect500(resp, err)
 }

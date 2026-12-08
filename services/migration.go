@@ -29,10 +29,3 @@ func (v *VaultService) GetMigrationStatus(ctx context.Context, _ openapi.GetMigr
 		Total:      row.Categories + row.Items + row.Records,
 	}, nil
 }
-
-func (v *VaultService) writeBlocked(ctx context.Context, userID string, version openapi.EncVersion) (bool, error) {
-	if version != openapi.EncVersionServer {
-		return false, nil
-	}
-	return v.queries.HasUserKeys(ctx, userID)
-}

@@ -57,12 +57,7 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
-	blocked, err := v.writeBlocked(ctx, user.ID, version)
-	if err != nil {
-		logger.Err(err).Msg("Unable to check key bundle.")
-		return openapi.CreateItem5XXJSONResponse(serverError(ctx)), nil
-	}
-	if blocked {
+	if version != openapi.EncVersionClient {
 		return openapi.CreateItem4XXJSONResponse(conflict(staleClientMessage)), nil
 	}
 
@@ -146,12 +141,7 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
-	blocked, err := v.writeBlocked(ctx, user.ID, version)
-	if err != nil {
-		logger.Err(err).Msg("Unable to check key bundle.")
-		return openapi.UpdateItem5XXJSONResponse(serverError(ctx)), nil
-	}
-	if blocked {
+	if version != openapi.EncVersionClient {
 		return openapi.UpdateItem4XXJSONResponse(conflict(staleClientMessage)), nil
 	}
 

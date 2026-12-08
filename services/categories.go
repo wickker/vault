@@ -46,12 +46,7 @@ func (v *VaultService) CreateCategory(ctx context.Context, request openapi.Creat
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
-	blocked, err := v.writeBlocked(ctx, user.ID, version)
-	if err != nil {
-		logger.Err(err).Msg("Unable to check key bundle.")
-		return openapi.CreateCategory5XXJSONResponse(serverError(ctx)), nil
-	}
-	if blocked {
+	if version != openapi.EncVersionClient {
 		return openapi.CreateCategory4XXJSONResponse(conflict(staleClientMessage)), nil
 	}
 
@@ -125,12 +120,7 @@ func (v *VaultService) UpdateCategory(ctx context.Context, request openapi.Updat
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
-	blocked, err := v.writeBlocked(ctx, user.ID, version)
-	if err != nil {
-		logger.Err(err).Msg("Unable to check key bundle.")
-		return openapi.UpdateCategory5XXJSONResponse(serverError(ctx)), nil
-	}
-	if blocked {
+	if version != openapi.EncVersionClient {
 		return openapi.UpdateCategory4XXJSONResponse(conflict(staleClientMessage)), nil
 	}
 

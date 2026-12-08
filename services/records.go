@@ -4,7 +4,6 @@ import (
 	"context"
 	"vault/db/sqlc"
 	"vault/openapi"
-	"vault/utils"
 )
 
 // (GET /records)
@@ -39,16 +38,10 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 
 	records := make([]openapi.Record, len(recordsByItem))
 	for i, r := range recordsByItem {
-		value, err := v.openValue(openapi.EncVersion(r.EncVersion), r.Value)
-		if err != nil {
-			logger.Err(err).Int32("record_id", r.ID).Msg("Unable to decrypt value.")
-			return openapi.GetRecordsByItem5XXJSONResponse(serverError(ctx)), nil
-		}
-
 		records[i] = openapi.Record{
 			Id:         r.ID,
 			Name:       r.Name,
-			Value:      value,
+			Value:      r.Value,
 			EncVersion: openapi.EncVersion(r.EncVersion),
 		}
 	}
@@ -70,12 +63,7 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
-	blocked, err := v.writeBlocked(ctx, user.ID, version)
-	if err != nil {
-		logger.Err(err).Msg("Unable to check key bundle.")
-		return openapi.CreateRecord5XXJSONResponse(serverError(ctx)), nil
-	}
-	if blocked {
+	if version != openapi.EncVersionClient {
 		return openapi.CreateRecord4XXJSONResponse(conflict(staleClientMessage)), nil
 	}
 
@@ -91,12 +79,7 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 		return openapi.CreateRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 
-	stored, err := v.sealValue(version, request.Body.Value)
-	if err != nil {
-		logger.Err(err).Msg("Unable to encrypt record value.")
-		return openapi.CreateRecord5XXJSONResponse(serverError(ctx)), nil
-	}
-	record, err := v.queries.CreateRecord(ctx, sqlc.CreateRecordParams{Name: request.Body.Name, Value: stored, ItemID: item.ID, EncVersion: int16(version)})
+	record, err := v.queries.CreateRecord(ctx, sqlc.CreateRecordParams{Name: request.Body.Name, Value: request.Body.Value, ItemID: item.ID, EncVersion: int16(version)})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.Body.ItemId).Msg("Unable to create record.")
 		return openapi.CreateRecord5XXJSONResponse(serverError(ctx)), nil
@@ -144,23 +127,13 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
-	blocked, err := v.writeBlocked(ctx, user.ID, version)
-	if err != nil {
-		logger.Err(err).Msg("Unable to check key bundle.")
-		return openapi.UpdateRecord5XXJSONResponse(serverError(ctx)), nil
-	}
-	if blocked {
+	if version != openapi.EncVersionClient {
 		return openapi.UpdateRecord4XXJSONResponse(conflict(staleClientMessage)), nil
 	}
 
-	stored, err := v.sealValue(version, request.Body.Value)
-	if err != nil {
-		logger.Err(err).Msg("Unable to encrypt record value.")
-		return openapi.UpdateRecord5XXJSONResponse(serverError(ctx)), nil
-	}
 	record, err := v.queries.UpdateRecord(ctx, sqlc.UpdateRecordParams{
 		Name:        request.Body.Name,
-		Value:       stored,
+		Value:       request.Body.Value,
 		ID:          request.RecordId,
 		ClerkUserID: user.ID,
 		EncVersion:  int16(version),
@@ -179,18 +152,4 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 		Name:       record.Name,
 		EncVersion: version,
 	}, nil
-}
-
-func (v *VaultService) sealValue(version openapi.EncVersion, value string) (string, error) {
-	if version == openapi.EncVersionClient {
-		return value, nil
-	}
-	return utils.Encrypt(value, []byte(v.encryptionKey))
-}
-
-func (v *VaultService) openValue(version openapi.EncVersion, stored string) (string, error) {
-	if version == openapi.EncVersionClient {
-		return stored, nil
-	}
-	return utils.Decrypt(stored, []byte(v.encryptionKey))
 }

@@ -14,7 +14,7 @@ import (
 	"vault/openapi"
 )
 
-func TestVersionOneWritesBlockedOnlyAfterKeys(t *testing.T) {
+func TestVersionOneWritesAlwaysBlocked(t *testing.T) {
 	v1, v2 := openapi.EncVersionServer, openapi.EncVersionClient
 	writes := []struct {
 		name string
@@ -47,22 +47,19 @@ func TestVersionOneWritesBlockedOnlyAfterKeys(t *testing.T) {
 	}
 	cases := []struct {
 		name    string
-		hasKeys bool
 		version *openapi.EncVersion
 		blocked bool
 	}{
-		{"keys, version 1 sent", true, &v1, true},
-		{"keys, version absent", true, nil, true},
-		{"keys, version 2", true, &v2, false},
-		{"no keys, version 1", false, &v1, false},
-		{"no keys, version absent", false, nil, false},
+		{"version 1 sent", &v1, true},
+		{"version absent", nil, true},
+		{"version 2", &v2, false},
 	}
 	for _, w := range writes {
 		for _, c := range cases {
 			t.Run(w.name+", "+c.name, func(t *testing.T) {
 				ctx := context.WithValue(context.Background(), "logger", zerolog.Nop())
 				ctx = context.WithValue(ctx, "user", &clerk.User{ID: "user_a"})
-				svc := NewVaultService(sqlc.New(&fakeDB{failErr: pgx.ErrNoRows, hasKeys: c.hasKeys}), nil, "0123456789abcdef")
+				svc := NewVaultService(sqlc.New(&fakeDB{failErr: pgx.ErrNoRows}), nil)
 
 				write, err := w.call(svc, ctx, c.version)
 				if err != nil {
