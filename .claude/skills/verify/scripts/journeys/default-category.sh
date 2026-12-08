@@ -26,17 +26,17 @@ log "user A=$A_ID user B=$B_ID"
 psql_row "delete from user_keys where clerk_user_id in ('$A_ID','$B_ID')" >/dev/null
 
 log "== seed: B has items that point at A's category, as row 1 did before ownership checks"
-expect 201 a-category a good POST /categories '{"name":"dc-a-cat","color":"#584566"}'; A_CAT="$(jq -r .id <<<"$LAST")"
-expect 201 a-item a good POST /items "{\"name\":\"dc-a-item\",\"category_id\":$A_CAT}"; A_ITEM="$(jq -r .id <<<"$LAST")"
-expect 201 b-category b good POST /categories '{"name":"dc-b-own-cat","color":"#BF5268"}'; B_CAT="$(jq -r .id <<<"$LAST")"
-expect 201 b-item-stray-1 b good POST /items "{\"name\":\"dc-b-stray-1\",\"category_id\":$B_CAT}"; B_S1="$(jq -r .id <<<"$LAST")"
-expect 201 b-item-stray-2 b good POST /items "{\"name\":\"dc-b-stray-2\",\"category_id\":$B_CAT}"; B_S2="$(jq -r .id <<<"$LAST")"
-expect 201 b-item-deleted b good POST /items "{\"name\":\"dc-b-deleted\",\"category_id\":$B_CAT}"; B_DEL="$(jq -r .id <<<"$LAST")"
-expect 201 b-item-own b good POST /items "{\"name\":\"dc-b-own\",\"category_id\":$B_CAT}"; B_OWN="$(jq -r .id <<<"$LAST")"
+expect 201 a-category a good POST /categories '{"name":"dc-a-cat","color":"#584566","enc_version":2}'; A_CAT="$(jq -r .id <<<"$LAST")"
+expect 201 a-item a good POST /items "{\"name\":\"dc-a-item\",\"category_id\":$A_CAT,\"enc_version\":2}"; A_ITEM="$(jq -r .id <<<"$LAST")"
+expect 201 b-category b good POST /categories '{"name":"dc-b-own-cat","color":"#BF5268","enc_version":2}'; B_CAT="$(jq -r .id <<<"$LAST")"
+expect 201 b-item-stray-1 b good POST /items "{\"name\":\"dc-b-stray-1\",\"category_id\":$B_CAT,\"enc_version\":2}"; B_S1="$(jq -r .id <<<"$LAST")"
+expect 201 b-item-stray-2 b good POST /items "{\"name\":\"dc-b-stray-2\",\"category_id\":$B_CAT,\"enc_version\":2}"; B_S2="$(jq -r .id <<<"$LAST")"
+expect 201 b-item-deleted b good POST /items "{\"name\":\"dc-b-deleted\",\"category_id\":$B_CAT,\"enc_version\":2}"; B_DEL="$(jq -r .id <<<"$LAST")"
+expect 201 b-item-own b good POST /items "{\"name\":\"dc-b-own\",\"category_id\":$B_CAT,\"enc_version\":2}"; B_OWN="$(jq -r .id <<<"$LAST")"
 expect 204 b-delete-item b good DELETE "/items/$B_DEL"
 psql_row "update items set category_id=$A_CAT where id in ($B_S1,$B_S2,$B_DEL)" >/dev/null
 log "[psql] B's items $B_S1, $B_S2 and the soft-deleted $B_DEL now point at A's category $A_CAT"
-expect 404 b-reads-stray-category b good PUT "/items/$B_S1" "{\"name\":\"dc-b-stray-1\",\"category_id\":$A_CAT}"
+expect 404 b-reads-stray-category b good PUT "/items/$B_S1" "{\"name\":\"dc-b-stray-1\",\"category_id\":$A_CAT,\"enc_version\":2}"
 
 log "== the owner's read-only count, before"
 BEFORE_COUNT="$(psql_row "$OWNER_COUNT")"; log "[count] items|users = $BEFORE_COUNT"
@@ -69,7 +69,7 @@ expect 200 b-categories b good GET /categories
 check "B lists its Default" "$(jq -r '[.[] | select(.name=="Default")] | length' <<<"$LAST")" 1
 expect 200 a-categories a good GET /categories
 check "A does not list a Default" "$(jq -r '[.[] | select(.name=="Default")] | length' <<<"$LAST")" 0
-expect 201 b-saves-to-default b good POST /items "{\"name\":\"dc-b-after\",\"category_id\":$B_DEF}"
+expect 201 b-saves-to-default b good POST /items "{\"name\":\"dc-b-after\",\"category_id\":$B_DEF,\"enc_version\":2}"
 
 log "== second run changes nothing"
 FP1="$(fingerprint)"; apply_migration; FP2="$(fingerprint)"

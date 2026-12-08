@@ -21,26 +21,26 @@ expect_reject() {
 }
 
 log "== setup as user A"
-expect_2xx setup a good POST /categories '{"name":"verify-cat","color":"#ff0000"}';  CAT=$(jq -r .id <<<"$LAST")
-expect_2xx setup a good POST /items "{\"name\":\"verify-item\",\"category_id\":$CAT}"; ITEM=$(jq -r .id <<<"$LAST")
-expect_2xx setup a good POST /records "{\"name\":\"pin\",\"value\":\"s3cret-A\",\"item_id\":$ITEM}"; REC=$(jq -r .id <<<"$LAST")
+expect_2xx setup a good POST /categories '{"name":"verify-cat","color":"#ff0000","enc_version":2}';  CAT=$(jq -r .id <<<"$LAST")
+expect_2xx setup a good POST /items "{\"name\":\"verify-item\",\"category_id\":$CAT,\"enc_version\":2}"; ITEM=$(jq -r .id <<<"$LAST")
+expect_2xx setup a good POST /records "{\"name\":\"pin\",\"value\":\"s3cret-A\",\"item_id\":$ITEM,\"enc_version\":2}"; REC=$(jq -r .id <<<"$LAST")
 log "A owns category=$CAT item=$ITEM record=$REC"
 
 log "== setup as user B"
-expect_2xx setup b good POST /categories '{"name":"b-cat","color":"#00ff00"}';  BCAT=$(jq -r .id <<<"$LAST")
-expect_2xx setup b good POST /items "{\"name\":\"b-item\",\"category_id\":$BCAT}"; BITEM=$(jq -r .id <<<"$LAST")
+expect_2xx setup b good POST /categories '{"name":"b-cat","color":"#00ff00","enc_version":2}';  BCAT=$(jq -r .id <<<"$LAST")
+expect_2xx setup b good POST /items "{\"name\":\"b-item\",\"category_id\":$BCAT,\"enc_version\":2}"; BITEM=$(jq -r .id <<<"$LAST")
 log "B owns category=$BCAT item=$BITEM"
 
 log "== user B goes after A's ids"
 expect_reject read-records     b good GET    "/records?itemId=$ITEM"
-expect_reject add-record       b good POST   /records "{\"name\":\"x\",\"value\":\"x\",\"item_id\":$ITEM}"
-expect_reject update-record    b good PUT    "/records/$REC" '{"name":"pwned","value":"pwned"}'
+expect_reject add-record       b good POST   /records "{\"name\":\"x\",\"value\":\"x\",\"item_id\":$ITEM,\"enc_version\":2}"
+expect_reject update-record    b good PUT    "/records/$REC" '{"name":"pwned","value":"pwned","enc_version":2}'
 expect_reject delete-record    b good DELETE "/records/$REC"
-expect_reject update-item      b good PUT    "/items/$ITEM" "{\"name\":\"pwned\",\"category_id\":$CAT}"
+expect_reject update-item      b good PUT    "/items/$ITEM" "{\"name\":\"pwned\",\"category_id\":$CAT,\"enc_version\":2}"
 expect_reject delete-item      b good DELETE "/items/$ITEM"
-expect_reject create-item-in-a-category b good POST /items "{\"name\":\"pwned\",\"category_id\":$CAT}"
-expect_reject move-item-to-a-category   b good PUT  "/items/$BITEM" "{\"name\":\"pwned\",\"category_id\":$CAT}"
-expect_reject update-category  b good PUT    "/categories/$CAT" '{"name":"pwned","color":"#000"}'
+expect_reject create-item-in-a-category b good POST /items "{\"name\":\"pwned\",\"category_id\":$CAT,\"enc_version\":2}"
+expect_reject move-item-to-a-category   b good PUT  "/items/$BITEM" "{\"name\":\"pwned\",\"category_id\":$CAT,\"enc_version\":2}"
+expect_reject update-category  b good PUT    "/categories/$CAT" '{"name":"pwned","color":"#000","enc_version":2}'
 expect_reject delete-category  b good DELETE "/categories/$CAT"
 
 log "== B's own listings must not include A's data"
@@ -54,8 +54,8 @@ r="$(call a good GET "/records?itemId=$ITEM")"; log "[after] A: GET /records?ite
 if jq -e --argjson id "$REC" '.records | any(.id==$id and .name=="pin" and .value=="s3cret-A")' <<<"$(body "$r")" >/dev/null; then
   log "  ok: A's record intact"
 else log "  FAIL: A's record changed or gone"; fail=1; fi
-row="$(docker exec "$PG_CONTAINER" psql -U vault -d vault -tAc "select name, deleted_at is null, value <> 's3cret-A' from records where id=$REC")"
-log "[after] db row records.id=$REC (name|not_deleted|stored_value_is_not_plaintext): $row"
+row="$(docker exec "$PG_CONTAINER" psql -U vault -d vault -tAc "select name, deleted_at is null, value = 's3cret-A' from records where id=$REC")"
+log "[after] db row records.id=$REC (name|not_deleted|stored_value_equals_sent): $row"
 [[ "$row" == "pin|t|t" ]] || { log "  FAIL: db row unexpected"; fail=1; }
 row="$(docker exec "$PG_CONTAINER" psql -U vault -d vault -tAc "select string_agg(id || ':' || name, ',' order by id) from items where category_id=$CAT")"
 log "[after] db items in A's category $CAT (id:name): $row"

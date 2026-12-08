@@ -29,7 +29,6 @@ This README covers setup and the everyday commands. The facts themselves live in
    CLERK_SECRET_KEY=your_clerk_secret_key
    DATABASE_URL=your_db_url
    FRONTEND_ORIGINS=http://localhost:5173
-   ENCRYPTION_KEY=your_encryption_key
    ```
 
    `FRONTEND_ORIGINS` is a comma-separated list. A Clerk token is accepted only when its `azp` claim names one of these origins.

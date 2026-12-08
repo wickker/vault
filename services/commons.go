@@ -13,18 +13,16 @@ import (
 )
 
 type VaultService struct {
-	queries       *sqlc.Queries
-	dbPool        *pgxpool.Pool
-	encryptionKey string
+	queries *sqlc.Queries
+	dbPool  *pgxpool.Pool
 }
 
 var _ openapi.StrictServerInterface = (*VaultService)(nil)
 
-func NewVaultService(queries *sqlc.Queries, dbPool *pgxpool.Pool, encryptionKey string) *VaultService {
+func NewVaultService(queries *sqlc.Queries, dbPool *pgxpool.Pool) *VaultService {
 	return &VaultService{
-		queries:       queries,
-		dbPool:        dbPool,
-		encryptionKey: encryptionKey,
+		queries: queries,
+		dbPool:  dbPool,
 	}
 }
 

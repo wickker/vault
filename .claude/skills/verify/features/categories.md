@@ -9,7 +9,7 @@ A user groups items into categories. Each category has a name and a color. The u
 - `cat-update`: Change the name or the color.
 - `cat-delete`: Soft-delete a category that has no items.
 - `cat-default-migration`: `db/schemas/v5.sql` gives every user whose live items point at another user's category a version 1 "Default" (`#F4C578`) and repoints those items at it. It only inserts and updates, and a second run changes nothing.
-- `cat-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A request without `enc_version` is version 1. Every response carries the row's `enc_version`.
+- `cat-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A write without `enc_version` is version 1 and gets 409. Every response carries the row's `enc_version`.
 
 ## How to get to it (user POV)
 
@@ -23,12 +23,12 @@ Preconditions:
 
 Steps:
 
-- **Create.** Run `scripts/api.sh a good POST /categories '{"name":"Banks","color":"#00aaff"}'`. The status is `201`, and the body has an `id`.
+- **Create.** Run `scripts/api.sh a good POST /categories '{"name":"Banks","color":"#00aaff","enc_version":2}'`. The status is `201`, and the body has an `id`.
 - **List.** Run `scripts/api.sh a good GET /categories`. The status is `200`, and the array contains `Banks`.
-- **Update.** Run `scripts/api.sh a good PUT /categories/<id> '{"name":"Money","color":"#111111"}'`. The status is `200`. List the categories again, and the list shows `Money`.
+- **Update.** Run `scripts/api.sh a good PUT /categories/<id> '{"name":"Money","color":"#111111","enc_version":2}'`. The status is `200`. List the categories again, and the list shows `Money`.
 - **Delete.** Run `scripts/api.sh a good DELETE /categories/<id>`. The status is `204`, and the list no longer shows the category.
 - **Check the soft delete.** Run `docker exec vault-verify-pg psql -U vault -d vault -tAc "select deleted_at is not null from categories where id=<id>"`. The output is `t`.
-- **Color too long.** Run `scripts/api.sh a good POST /categories '{"name":"long","color":"###############################"}'` (31 characters). The status is `400` from the OpenAPI validator, and no row is written. The same body on `PUT /categories/<id>` gets `400` too. A 30-character color still gets `201`.
+- **Color too long.** Run `scripts/api.sh a good POST /categories '{"name":"long","color":"###############################","enc_version":2}'` (31 characters). The status is `400` from the OpenAPI validator, and no row is written. The same body on `PUT /categories/<id>` gets `400` too. A 30-character color still gets `201`.
 - **Delete again.** Run the same `DELETE` a second time. The status is `404` and the body is `{"message":"not found"}`. A `PUT` on the deleted category gets the same 404.
 
 - **Default migration.** Read the owner's count first: `select count(*) as items, count(distinct i.clerk_user_id) as users from items i join categories c on c.id = i.category_id where i.deleted_at is null and c.clerk_user_id <> i.clerk_user_id`. Seed with `psql` (the API refuses the write): `update items set category_id=<A's category> where id=<B's item>`. Apply with `docker exec -i vault-verify-pg psql -U vault -d vault -v ON_ERROR_STOP=1 < db/schemas/v5.sql`. The count reads `0|0`, B's item points at B's own "Default" (`enc_version` 1), A's category row is unchanged, and a second run changes nothing. `journeys/default-category.sh` drives it.
@@ -36,7 +36,7 @@ Steps:
 ## Gotchas
 
 - A category that still has items cannot be deleted. The API returns 409 with `"category still has items associated with it"`. Delete or move the items first.
-- A name is `TEXT COLLATE "unicode"`. A version 1 name over 255 characters breaks a check constraint and gets 500, as the old `VARCHAR(255)` did. A version 2 name has no limit. An empty name fails the OpenAPI validation with 400 before any handler runs.
+- A name is `TEXT COLLATE "unicode"`. A version 2 name has no limit. A version 1 write gets 409 before it reaches the database, so the 255-character check constraint on version 1 rows is no longer reachable through the API. An empty name fails the OpenAPI validation with 400 before any handler runs.
 - `journeys/client-encrypted.sh` drives version 2 categories, items, and records together. A `PUT` sets the row's `enc_version` to the one it sends.
-- A user who has a key bundle gets `409` on a version 1 create or update of categories. A write without `enc_version` counts as version 1. See [Migration](./migration.md).
+- A write with `enc_version` 1, or with no `enc_version`, gets `409` for every user, with or without a key bundle. See [Migration](./migration.md).
 - Before PR 14 the frontend listed a fake "Default" with id 1. Items saved to it attached to whichever user owned row 1. The frontend now creates a real version 2 "Default" for each user, and `v5.sql` repairs the old rows. `v5.sql` reuses a live version 1 category the user already named "Default". Items whose `category_id` has no row, and soft-deleted items, are not touched.

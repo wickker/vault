@@ -24,14 +24,15 @@ func TestServerErrorHidesTheWrappedError(t *testing.T) {
 		"no rows in result set",
 		"clerk: token expired",
 	}
+	v2 := openapi.EncVersionClient
 	for _, leak := range leaks {
 		t.Run(leak, func(t *testing.T) {
 			ctx := context.WithValue(context.Background(), "logger", zerolog.Nop())
 			ctx = context.WithValue(ctx, "requestId", requestID)
 			ctx = context.WithValue(ctx, "user", &clerk.User{ID: "user_a"})
-			svc := NewVaultService(sqlc.New(&fakeDB{failErr: errors.New(leak)}), nil, "0123456789abcdef")
+			svc := NewVaultService(sqlc.New(&fakeDB{failErr: errors.New(leak)}), nil)
 
-			resp, err := svc.UpdateCategory(ctx, openapi.UpdateCategoryRequestObject{CategoryId: 1, Body: &openapi.UpdateCategoryJSONRequestBody{Name: "x", Color: "#fff"}})
+			resp, err := svc.UpdateCategory(ctx, openapi.UpdateCategoryRequestObject{CategoryId: 1, Body: &openapi.UpdateCategoryJSONRequestBody{Name: "x", Color: "#fff", EncVersion: &v2}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -65,7 +66,7 @@ func TestServerErrorWithoutRequestID(t *testing.T) {
 
 func TestMissingUserReturns401(t *testing.T) {
 	ctx := context.WithValue(context.Background(), "logger", zerolog.Nop())
-	svc := NewVaultService(sqlc.New(&fakeDB{}), nil, "0123456789abcdef")
+	svc := NewVaultService(sqlc.New(&fakeDB{}), nil)
 
 	resp, err := svc.GetCategories(ctx, openapi.GetCategoriesRequestObject{})
 	if err != nil {
