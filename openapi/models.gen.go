@@ -118,14 +118,6 @@ type KeyBundleVersion int32
 // KeyVerifier 32 bytes in standard base64 with padding.
 type KeyVerifier = []byte
 
-// MigrationStatus The caller's live version 1 rows, which the browser still has to re-encrypt as version 2. Soft-deleted rows do not count.
-type MigrationStatus struct {
-	Categories int32 `json:"categories"`
-	Items      int32 `json:"items"`
-	Records    int32 `json:"records"`
-	Total      int32 `json:"total"`
-}
-
 // Record defines model for Record.
 type Record struct {
 	// EncVersion 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. 1: rows from before the redesign, which the server returns as stored. The server holds no key, so a write with version 1, or without a version, gets 409.
