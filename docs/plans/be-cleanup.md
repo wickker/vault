@@ -185,7 +185,9 @@ Merged as [wickker/vault#47](https://github.com/wickker/vault/pull/47) on 2026-1
 
 ## PR S2: end-of-phase sync
 
-- [ ] Run `/maintain-verification-skill` and land its fixes as their own PR.
+Merged as [wickker/vault#49](https://github.com/wickker/vault/pull/49) on 2026-12-09. Verifier: PASS+NOTES at b6b9909. No product gaps. It corrected feature-file claims that overstated their proof and added `smoke.sh` checks that category and item updates persist and that the bundle 400s return the right body.
+
+- [x] Run `/maintain-verification-skill` and land its fixes as their own PR.
 
 ## Decisions
 
@@ -202,4 +204,7 @@ Merged as [wickker/vault#47](https://github.com/wickker/vault/pull/47) on 2026-1
 
 - The Go tests put the user straight into the context, so they don't cover token parsing or the `azp` check. `auth.sh` is the only proof of those.
 - The 50 s token reuse assumes Clerk's 60 s expiry and little clock skew. A token that expires early shows up as a 401 in a journey, not as silent data.
+- An owner moving an item to another of their categories is checked only by a manual recipe in `features/items.md`.
+- No test sends an item search phrase from the middle of a name or in another case, or checks the order `order_by` returns.
+- `TestDBVerifierGatesPasswordReplacement`'s "another bundle's" case sends random bytes, the same as its "wrong verifier" case.
 - How long an old frontend tab can stay open before the PWA update check replaces it. The 409 covers that window, but its length is unmeasured.
