@@ -6,6 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
+
+	"vault/reqctx"
 )
 
 // isCanonicalUUID accepts only the hyphenated 36-character form, so a client
@@ -24,11 +26,11 @@ func RequestID() gin.HandlerFunc {
 		if !isCanonicalUUID(requestId) {
 			requestId = uuid.Must(uuid.NewV7()).String()
 		}
-		c.Set("requestId", requestId)
 		c.Header("X-Request-Id", requestId)
 
 		logger := log.With().Str("request_id", requestId).Str("path", c.Request.URL.Path).Logger()
-		c.Set("logger", logger)
+		ctx := reqctx.WithRequestID(c.Request.Context(), requestId)
+		c.Request = c.Request.WithContext(reqctx.WithLogger(ctx, logger))
 
 		c.Next()
 	}

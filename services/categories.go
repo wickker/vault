@@ -10,12 +10,10 @@ import (
 
 // (GET /categories)
 func (v *VaultService) GetCategories(ctx context.Context, _ openapi.GetCategoriesRequestObject) (openapi.GetCategoriesResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.GetCategories4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	categories, err := v.queries.ListCategoriesByUser(ctx, user.ID)
 	if err != nil {
@@ -38,12 +36,10 @@ func (v *VaultService) GetCategories(ctx context.Context, _ openapi.GetCategorie
 
 // (POST /categories)
 func (v *VaultService) CreateCategory(ctx context.Context, request openapi.CreateCategoryRequestObject) (openapi.CreateCategoryResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.CreateCategory4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
 	if version != openapi.EncVersionClient {
@@ -71,12 +67,10 @@ func (v *VaultService) CreateCategory(ctx context.Context, request openapi.Creat
 
 // (DELETE /categories/{categoryId})
 func (v *VaultService) DeleteCategory(ctx context.Context, request openapi.DeleteCategoryRequestObject) (openapi.DeleteCategoryResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.DeleteCategory4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	itemsWithCategory, err := v.queries.ListItemsByCategory(ctx, sqlc.ListItemsByCategoryParams{
 		CategoryID: pgtype.Int4{
@@ -112,12 +106,10 @@ func (v *VaultService) DeleteCategory(ctx context.Context, request openapi.Delet
 
 // (PUT /categories/{categoryId})
 func (v *VaultService) UpdateCategory(ctx context.Context, request openapi.UpdateCategoryRequestObject) (openapi.UpdateCategoryResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.UpdateCategory4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
 	if version != openapi.EncVersionClient {

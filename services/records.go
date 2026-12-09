@@ -8,12 +8,10 @@ import (
 
 // (GET /records)
 func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.GetRecordsByItemRequestObject) (openapi.GetRecordsByItemResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.GetRecordsByItem4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	item, err := v.queries.GetItem(ctx, sqlc.GetItemParams{
 		ID:          request.Params.ItemId,
@@ -55,12 +53,10 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 
 // (POST /records)
 func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateRecordRequestObject) (openapi.CreateRecordResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.CreateRecord4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
 	if version != openapi.EncVersionClient {
@@ -95,12 +91,10 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 
 // (DELETE /records/{recordId})
 func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteRecordRequestObject) (openapi.DeleteRecordResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.DeleteRecord4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	_, err = v.queries.DeleteRecord(ctx, sqlc.DeleteRecordParams{
 		ID:          request.RecordId,
@@ -119,12 +113,10 @@ func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteR
 
 // (PUT /records/{recordId})
 func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateRecordRequestObject) (openapi.UpdateRecordResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.UpdateRecord4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
 	if version != openapi.EncVersionClient {
