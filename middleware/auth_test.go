@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -420,5 +421,43 @@ func TestLoggedKidIsCapped(t *testing.T) {
 	}
 	if got := loggedKid("kid_1"); got != "kid_1" {
 		t.Errorf("loggedKid(%q) = %q, want it unchanged", "kid_1", got)
+	}
+}
+
+// Requests with unknown kids that queued behind a slow fetch don't each start
+// another fetch once it ends: the 5 s window runs from when the fetch finished.
+func TestAuthQueuedUnknownKidsShareOneSlowFetch(t *testing.T) {
+	k1 := newSigningKey(t, "kid_1")
+	h := newAuthHarness(t, k1.public())
+	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 1)
+	h.clock.advance(keyRefetchInterval)
+
+	release := make(chan struct{})
+	h.clerk.holdFetches(release)
+	tokens := make([]string, 5)
+	for i := range tokens {
+		tokens[i] = newSigningKey(t, fmt.Sprintf("unknown_%d", i)).good(t, "user_a")
+	}
+	codes := make(chan int, len(tokens))
+	for _, tok := range tokens {
+		go func() {
+			code, _ := h.call(tok)
+			codes <- code
+		}()
+	}
+	for h.clerk.fetchCount() < 2 {
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond) // let the others queue on the fetch
+
+	h.clock.advance(keyRefetchInterval) // the fetch took as long as the window
+	close(release)
+	for range tokens {
+		if code := <-codes; code != 401 {
+			t.Errorf("unknown kid: got %d, want 401", code)
+		}
+	}
+	if got := h.clerk.fetchCount(); got != 2 {
+		t.Errorf("Clerk key fetches = %d, want 2", got)
 	}
 }

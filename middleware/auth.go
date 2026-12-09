@@ -108,6 +108,9 @@ func (c *keyCache) key(ctx context.Context, kid string) (*clerk.JSONWebKey, erro
 		c.lastFetch = now
 		// Requests queued on fetchMu wait for this fetch, so one caller hanging up must not fail it.
 		set, err := c.fetch(context.WithoutCancel(ctx))
+		// Start the window when the fetch ends too: otherwise, after a fetch that
+		// hangs to the timeout, every queued request would start another one.
+		c.lastFetch = c.now()
 		if err != nil {
 			fetchErr = fmt.Errorf("fetch Clerk's signing keys: %w", err)
 		} else {
