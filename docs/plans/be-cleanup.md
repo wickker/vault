@@ -10,6 +10,8 @@ The backend gets easier to change and faster to prove. There are no new features
 - The version 1 migration path goes: `GET /migration/status`, its query, two verify journeys and the frontend migration screen. The 409 for version 1 writes stays (see [Decisions](#decisions)).
 - Verify reuses Clerk tokens. The business rules move into Go tests against a throwaway Postgres. The Clerk journeys shrink to auth plus one end-to-end smoke run.
 - `main.go` uses the embedded spec and exits on startup errors. Context values get typed keys. One helper replaces the opening lines of every handler. The `utils` package moves into `services`.
+- CORS reads `FRONTEND_ORIGINS` the same way auth does, so a space or trailing comma can't crash startup.
+- Auth stops calling Clerk on every request: it caches Clerk's signing keys and takes the user ID from the verified token.
 
 Item search, category filter and `order_by` on `GET /items` stay, at the owner's request.
 
@@ -36,13 +38,15 @@ R-FE lands first. If the backend went first, the live frontend would call `GET /
 | 6 | vault | `refactor(services): typed context keys and one caller helper` | S1 |
 | 7 | vault | `test(services): business rules against a real Postgres` | 1, 6 |
 | 8 | vault | `test(verify): shrink the journeys to auth and one smoke run` | 7 |
-| S2 | vault | `docs(verify): end-of-phase sync` (`/maintain-verification-skill`) | 6 to 8 |
+| 5c | vault | `fix(cors): parse FRONTEND_ORIGINS like auth does` | 8 |
+| 5b | vault | `perf(auth): cache Clerk's signing keys, drop the per-request user lookup` | 5c |
+| S2 | vault | `docs(verify): end-of-phase sync` (`/maintain-verification-skill`) | 6 to 8, 5c, 5b |
 | R-FE | vaultfrontend | `release: backend cleanup` | 2 |
 | R-BE | vault | `release: backend cleanup` | S2, and R-FE live |
 
 Each PR branches from its repo's `release/be-cleanup` once the PRs it waits for have merged there. PRs 1 and 2 are independent and can open together. Each later vault PR waits for the one before it, because they share `SKILL.md`, `up.sh`, `main.go` or `services/`.
 
-Phase 1 is PRs 1 to 5. Phase 2 is PRs 6 to 8. Each phase ends with a sync PR, as `CLAUDE.md` asks. A sync with no findings lands no PR.
+Phase 1 is PRs 1 to 5. Phase 2 is PRs 6 to 8, then 5c and 5b. The owner added 5b and 5c on 2026-12-09, after phase 1 measured Clerk's per-request calls and S1 found the CORS crash. They keep their numbers from that discussion but land after PR 8, because PR 6 reshaped the middleware they change and both share `middleware/`. Each phase ends with a sync PR, as `CLAUDE.md` asks. A sync with no findings lands no PR.
 
 Review-gated: PR 2 changes what a user sees, so it waits for the owner's review before merge.
 
@@ -149,6 +153,26 @@ Merged as [wickker/vault#39](https://github.com/wickker/vault/pull/39) on 2026-1
 - [ ] Live: `up.sh`, `auth.sh`, `smoke.sh`. Pass: both exit 0, and `server.log` holds no value that `smoke.sh` sent.
 - [ ] Perf: metric is the wall time from `up.sh` to the end of `smoke.sh`. Compare it with PR 4's median. Fails if it is slower.
 
+## PR 5c: CORS parses `FRONTEND_ORIGINS` like auth
+
+- [ ] Depends on: PR 8.
+- [ ] Files: `middleware/cors.go`, `middleware/auth.go` if the shared parser moves, a test in `middleware/`.
+- [ ] Change: outside dev, CORS allows exactly the origins `parseOrigins` returns (trimmed, empty entries skipped), the same set auth checks `azp` against. Fixes [wickker/vault#40](https://github.com/wickker/vault/issues/40).
+- [ ] Result: `https://a.example, https://b.example` and `https://a.example,` start the server, and both origins get CORS headers. Today each panics at startup.
+- [ ] Unit: a test builds the CORS middleware from those two values without a panic, and a preflight from each listed origin gets `Access-Control-Allow-Origin` while an unlisted origin does not.
+- [ ] Live: start the binary with `ENV` not dev and `FRONTEND_ORIGINS` set to each value above. Pass: it starts, and a preflight `OPTIONS` from a listed origin gets the header. Then `auth.sh` and `smoke.sh` on a fresh `up.sh`. Pass: both exit 0.
+- [ ] Perf: none.
+
+## PR 5b: auth without a Clerk call per request
+
+- [ ] Depends on: PR 5c.
+- [ ] Files: `middleware/auth.go`, `reqctx/reqctx.go`, `services/service.go`, the Go tests that put a user in the context, `CLAUDE.md`, `SKILL.md`, `features/auth.md`.
+- [ ] Change: auth verifies the JWT against a cached Clerk JWK, looked up by `kid`. An unknown `kid` fetches the key set again, at most once every few seconds, so a key rotation still works. Auth drops `user.Get` and stores only `claims.Subject`. `reqctx` holds a user ID string, and `caller` returns it.
+- [ ] Result: a protected call makes no request to Clerk once the key is cached. The `azp` check, expiry check and 401 bodies stay as they are.
+- [ ] Unit: tests cover a cached key, an unknown `kid` that triggers one refetch, a refetch that fails (401, not a panic), and no more than one refetch inside the limit window.
+- [ ] Live: `auth.sh` and `smoke.sh` on a fresh `up.sh`. Pass: both exit 0, with the same statuses as before. Count requests from the server to Clerk during the run. Pass: one key fetch at most, and no user lookups.
+- [ ] Perf: metric is the median server time per protected call in `server.log`, and the journeys-only wall time, 3 runs each on base and head. Fails if either is slower.
+
 ## PR S2: end-of-phase sync
 
 - [ ] Run `/maintain-verification-skill` and land its fixes as their own PR.
@@ -161,6 +185,7 @@ Merged as [wickker/vault#39](https://github.com/wickker/vault/pull/39) on 2026-1
 - **No Neon branch for tests.** Every test database is a local or CI container. `CLAUDE.md` already forbids pointing verification at Neon.
 - **`TestMain` and `make test-db`, not `testcontainers-go`.** No new dependency, and the Docker step stays visible.
 - **No `cmd/` and `internal/` layout.** Vault is one binary that nothing imports, so the move would touch every import for no gain.
+- **Auth trusts the verified token for the user ID.** Added 2026-12-09 as PR 5b. The per-request `user.Get` only checked the user still exists in Clerk, and services use only the ID. Without it, a user deleted in Clerk keeps access until their token expires, at most 60 s. A revoked session already worked that way, because nothing checks sessions.
 - **No parallel journeys.** After PR 8 only two journeys remain, so a configurable port and a database per journey would buy little.
 
 ## What stays unproven
