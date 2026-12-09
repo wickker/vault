@@ -41,63 +41,95 @@ func (s originSet) allows(azp string) bool {
 // set, so tokens with made-up kids can't make every request call Clerk.
 const keyRefetchInterval = 5 * time.Second
 
+// keyMaxAge is how long a fetched key set is trusted without fetching it again,
+// so a key Clerk removes stops working within the hour even if no token with a
+// new kid arrives. Clerk's own HTTP middleware caches keys for the same hour.
+const keyMaxAge = time.Hour
+
+// maxLoggedKidLen caps the kid in log lines; the token header is client input.
+const maxLoggedKidLen = 64
+
 var errUnknownKey = errors.New("no Clerk signing key for the token's kid")
 
-// keyCache holds Clerk's signing keys by kid. An unknown kid fetches the whole
-// set again, at most once per keyRefetchInterval, so a key rotation still works.
+// keyCache holds Clerk's signing keys by kid. An unknown kid, or a set older
+// than keyMaxAge, fetches the whole set again, at most once per
+// keyRefetchInterval, so a key rotation still works. If that fetch fails, a
+// stale set keeps serving until a fetch succeeds.
 type keyCache struct {
 	fetch func(context.Context) (*clerk.JSONWebKeySet, error)
 	now   func() time.Time
 
-	keys atomic.Pointer[map[string]*clerk.JSONWebKey]
+	keys atomic.Pointer[keySet]
 
 	fetchMu   sync.Mutex
 	lastFetch time.Time
 }
 
-func (c *keyCache) cached(kid string) *clerk.JSONWebKey {
-	if keys := c.keys.Load(); keys != nil {
-		return (*keys)[kid]
+type keySet struct {
+	keys      map[string]*clerk.JSONWebKey
+	fetchedAt time.Time
+}
+
+// fresh returns the key for kid from a set younger than keyMaxAge.
+func (c *keyCache) fresh(kid string, now time.Time) *clerk.JSONWebKey {
+	set := c.keys.Load()
+	if set == nil || now.Sub(set.fetchedAt) >= keyMaxAge {
+		return nil
 	}
-	return nil
+	return set.keys[kid]
 }
 
 func (c *keyCache) key(ctx context.Context, kid string) (*clerk.JSONWebKey, error) {
 	if kid == "" {
 		return nil, errors.New("token has no kid")
 	}
-	if k := c.cached(kid); k != nil {
+	if k := c.fresh(kid, c.now()); k != nil {
 		return k, nil
 	}
 
 	c.fetchMu.Lock()
 	defer c.fetchMu.Unlock()
+	now := c.now()
 	// A fetch that finished while this request waited for the lock may have the key.
-	if k := c.cached(kid); k != nil {
+	if k := c.fresh(kid, now); k != nil {
 		return k, nil
 	}
-	now := c.now()
-	if !c.lastFetch.IsZero() && now.Sub(c.lastFetch) < keyRefetchInterval {
-		return nil, errUnknownKey
-	}
-	c.lastFetch = now
 
-	// Requests queued on fetchMu wait for this fetch, so one caller hanging up must not fail it.
-	set, err := c.fetch(context.WithoutCancel(ctx))
-	if err != nil {
-		return nil, fmt.Errorf("fetch Clerk's signing keys: %w", err)
-	}
-	keys := make(map[string]*clerk.JSONWebKey, len(set.Keys))
-	for _, k := range set.Keys {
-		if k != nil {
-			keys[k.KeyID] = k
+	var fetchErr error
+	if c.lastFetch.IsZero() || now.Sub(c.lastFetch) >= keyRefetchInterval {
+		c.lastFetch = now
+		// Requests queued on fetchMu wait for this fetch, so one caller hanging up must not fail it.
+		set, err := c.fetch(context.WithoutCancel(ctx))
+		if err != nil {
+			fetchErr = fmt.Errorf("fetch Clerk's signing keys: %w", err)
+		} else {
+			keys := make(map[string]*clerk.JSONWebKey, len(set.Keys))
+			for _, k := range set.Keys {
+				if k != nil {
+					keys[k.KeyID] = k
+				}
+			}
+			c.keys.Store(&keySet{keys: keys, fetchedAt: now})
 		}
 	}
-	c.keys.Store(&keys)
-	if k := keys[kid]; k != nil {
-		return k, nil
+
+	// Either a fresh set, or a stale one that could not be refreshed yet.
+	if set := c.keys.Load(); set != nil {
+		if k := set.keys[kid]; k != nil {
+			return k, nil
+		}
+	}
+	if fetchErr != nil {
+		return nil, fetchErr
 	}
 	return nil, errUnknownKey
+}
+
+func loggedKid(kid string) string {
+	if len(kid) > maxLoggedKidLen {
+		return kid[:maxLoggedKidLen] + "..."
+	}
+	return kid
 }
 
 // Auth verifies the Clerk session JWT against Clerk's cached signing keys and
@@ -126,7 +158,7 @@ func authWithKeys(frontendOrigins string, keys *keyCache) gin.HandlerFunc {
 		}
 		key, err := keys.key(c, unverified.KeyID)
 		if err != nil {
-			log.Err(err).Str("kid", unverified.KeyID).Msg("Unable to get Clerk's signing key.")
+			log.Err(err).Str("kid", loggedKid(unverified.KeyID)).Msg("Unable to get Clerk's signing key.")
 			abortUnauthorized(c)
 			return
 		}

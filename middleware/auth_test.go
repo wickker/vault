@@ -325,3 +325,38 @@ func TestAuthRejectsTokensTheCachedKeyDoesNotAccept(t *testing.T) {
 		t.Errorf("Clerk key fetches = %d, want 1", got)
 	}
 }
+
+// A key Clerk removes stops working within the hour, even if no token with a new kid ever arrives.
+func TestAuthDropsARemovedKeyAfterMaxAge(t *testing.T) {
+	k1, k2 := newSigningKey(t, "kid_1"), newSigningKey(t, "kid_2")
+	h := newAuthHarness(t, k1.public())
+	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 1)
+
+	h.clerk.serve(k2.public())
+	h.clock.advance(59 * time.Minute)
+	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 1)
+
+	h.clock.advance(time.Minute)
+	h.expect(t, k1.good(t, "user_a"), 401, unauthorized, 2)
+	h.expect(t, k2.good(t, "user_a"), 200, "user_a", 2)
+}
+
+// When the set is stale and Clerk is down, the cached keys keep working, and
+// Clerk is still asked at most once per keyRefetchInterval.
+func TestAuthStaleKeysServeWhileClerkIsDown(t *testing.T) {
+	k1 := newSigningKey(t, "kid_1")
+	h := newAuthHarness(t, k1.public())
+	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 1)
+
+	h.clerk.fail(errors.New("clerk: 503 service unavailable"))
+	h.clock.advance(time.Hour)
+	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 2)
+	h.clock.advance(time.Second)
+	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 2)
+
+	h.clerk.serve(k1.public())
+	h.clock.advance(keyRefetchInterval)
+	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 3)
+	h.clock.advance(time.Second)
+	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 3)
+}
