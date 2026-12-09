@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/gin-gonic/gin"
 	ginmiddleware "github.com/oapi-codegen/gin-middleware"
 
@@ -134,11 +133,7 @@ func TestHandlersReadTypedContextValuesThroughGin(t *testing.T) {
 		var logs strings.Builder
 		router.GET("/probe", func(c *gin.Context) {
 			handler := func(ctx context.Context) {
-				u, ok := reqctx.User(ctx)
-				if ok {
-					got.userID = u.ID
-				}
-				got.userOK = ok
+				got.userID, got.userOK = reqctx.UserID(ctx)
 				got.requestID, got.idOK = reqctx.RequestID(ctx)
 				logger := reqctx.Logger(ctx).Output(&logs)
 				logger.Info().Msg("probe")
@@ -151,7 +146,7 @@ func TestHandlersReadTypedContextValuesThroughGin(t *testing.T) {
 		return got, rec.Header().Get("X-Request-Id")
 	}
 	storeUser := func(c *gin.Context) {
-		c.Request = c.Request.WithContext(reqctx.WithUser(c.Request.Context(), &clerk.User{ID: "user_a"}))
+		c.Request = c.Request.WithContext(reqctx.WithUserID(c.Request.Context(), "user_a"))
 	}
 
 	t.Run("setupGin engine", func(t *testing.T) {

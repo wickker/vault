@@ -33,7 +33,7 @@ Then run `go build ./...` to check the services still satisfy the interface.
 - Deletes are soft. Set `deleted_at = NOW()` and filter `deleted_at IS NULL` on reads.
 - The browser encrypts every name and record value (`enc_version` 2). The server stores and returns them as sent and holds no key. A write with `enc_version` 1, or none, gets 409 for every user. Never log a value.
 - Handlers return typed 4XX/5XX response objects with `openapi.Error` and a nil Go error. Log with the logger from `v.caller(ctx)` and pass context as fields, such as `user_id`, `item_id` and `record_id`. Never log a value, ciphertext or a whole request.
-- Start each handler with `user, logger, err := v.caller(ctx)`. The logger already carries `user_id`. A failure means 401.
+- Start each handler with `userID, logger, err := v.caller(ctx)`. `userID` is the Clerk user ID from the verified token, and the logger already carries it as `user_id`. A failure means 401.
 - Gin passes its own `*gin.Context` as the handler's context. It reads the request context only because `setupGin` sets `ContextWithFallback`, so keep that.
 
 ## Env
