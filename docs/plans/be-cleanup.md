@@ -124,54 +124,64 @@ Merged as [wickker/vault#39](https://github.com/wickker/vault/pull/39) on 2026-1
 
 ## PR 6: typed context keys and one caller helper
 
-- [ ] Depends on: S1.
-- [ ] Files: `middleware/auth.go`, `middleware/requestid.go`, `main.go` (`requestLogger`), `services/*.go`, `services/*_test.go`, `utils/` (delete), `CLAUDE.md` (the Layout and Rules sections name `utils/`, `getLogger` and `getUser`).
-- [ ] Change: one small package owns the context keys for user, logger and request ID, with typed keys and one accessor each. Middleware and services both use it. Each handler gets its user and user-scoped logger from one call. `services/commons.go` becomes `services/service.go`. The two `utils` helpers move to `services/` beside `items.go`. Test fakes move from `records_test.go` to `services/fakes_test.go`, with the `visit` type.
-- [ ] Result: no change a user can see. No string context keys remain.
-- [ ] Unit: `go test ./...` passes. `golangci-lint run` reports no SA1029.
-- [ ] Live: every journey exits 0, and every `server.log` line from a protected route still carries `user_id` and the request ID.
-- [ ] Perf: none, no hot path.
-- [ ] Docs check: the PR body says `Docs: none, refactor with no behaviour change` for the feature files.
+Merged as [wickker/vault#42](https://github.com/wickker/vault/pull/42) on 2026-12-09. Verifier: PASS+NOTES at 1816f3c. One behaviour change: `ContextWithFallback` makes a client disconnect cancel the request's database calls, so an unfinished write rolls back. `DeleteItem` runs in a transaction, and the verifier proved it stays all-or-nothing.
+
+- [x] Depends on: S1.
+- [x] Files: `middleware/auth.go`, `middleware/requestid.go`, `main.go` (`requestLogger`), `services/*.go`, `services/*_test.go`, `utils/` (delete), `CLAUDE.md` (the Layout and Rules sections name `utils/`, `getLogger` and `getUser`).
+- [x] Change: one small package owns the context keys for user, logger and request ID, with typed keys and one accessor each. Middleware and services both use it. Each handler gets its user and user-scoped logger from one call. `services/commons.go` becomes `services/service.go`. The two `utils` helpers move to `services/` beside `items.go`. Test fakes move from `records_test.go` to `services/fakes_test.go`, with the `visit` type.
+- [x] Result: no change a user can see. No string context keys remain.
+- [x] Unit: `go test ./...` passes. `golangci-lint run` reports no SA1029.
+- [x] Live: every journey exits 0, and every `server.log` line from a protected route still carries `user_id` and the request ID.
+- [x] Perf: none, no hot path.
+- [x] Docs check: the PR body says `Docs: none, refactor with no behaviour change` for the feature files.
 
 ## PR 7: business rules as Go tests against Postgres
 
-- [ ] Depends on: PRs 1 and 6.
-- [ ] Files: `services/*_db_test.go` (new), `Makefile` (a `test-db` target), `.github/workflows/ci.yml` (a Postgres service container), `README.md`, `CLAUDE.md`.
-- [ ] Change: `TestMain` reads `TEST_DATABASE_URL`. If the variable is unset, the database tests skip. If it is set, `TestMain` applies `db/schemas/v*.sql` once, and each test gets a fresh database copied from that template. `make test-db` starts a `postgres:17` container and prints the URL. The tests call `VaultService` with the user put straight into the context. They cover what `cross-user.sh`, `client-encrypted.sh`, `keys.sh` and `verifier.sh` prove today: per-user scoping and 404s, version 2 bytes stored as sent, the version 1 409, key bundle create and replace, the verifier gate, soft deletes, and logs that never hold a sent value.
-- [ ] Result: `go test ./...` with a database proves the business rules in seconds, locally and in CI.
-- [ ] Unit: the new tests pass locally and in CI.
-- [ ] Live: two throwaway local edits, reverted before commit, prove the tests can fail. Remove the `clerk_user_id` filter from `GetItem`, and the cross-user test fails. Make the record insert store a changed value, and the stored-as-sent test fails. Record both failures in the PR body.
-- [ ] Perf: metric is the wall time of `go test ./...` against `make test-db`. Fails above 60 s.
+Merged as [wickker/vault#43](https://github.com/wickker/vault/pull/43) on 2026-12-09. Verifier: PASS+NOTES at 17ffff7, then PASS at 2d794d9 after two fixes: the local-only guard checks every host pgx dials, and a deleted record on a live item is now covered. 15 `TestDB*` tests. Each of 22 deliberate breaks failed a test.
+
+- [x] Depends on: PRs 1 and 6.
+- [x] Files: `services/*_db_test.go` (new), `Makefile` (a `test-db` target), `.github/workflows/ci.yml` (a Postgres service container), `README.md`, `CLAUDE.md`.
+- [x] Change: `TestMain` reads `TEST_DATABASE_URL`. If the variable is unset, the database tests skip. If it is set, `TestMain` applies `db/schemas/v*.sql` once, and each test gets a fresh database copied from that template. `make test-db` starts a `postgres:17` container and prints the URL. The tests call `VaultService` with the user put straight into the context. They cover what `cross-user.sh`, `client-encrypted.sh`, `keys.sh` and `verifier.sh` prove today: per-user scoping and 404s, version 2 bytes stored as sent, the version 1 409, key bundle create and replace, the verifier gate, soft deletes, and logs that never hold a sent value.
+- [x] Result: `go test ./...` with a database proves the business rules in seconds, locally and in CI.
+- [x] Unit: the new tests pass locally and in CI.
+- [x] Live: two throwaway local edits, reverted before commit, prove the tests can fail. Remove the `clerk_user_id` filter from `GetItem`, and the cross-user test fails. Make the record insert store a changed value, and the stored-as-sent test fails. Record both failures in the PR body.
+- [x] Perf: metric is the wall time of `go test ./...` against `make test-db`. Fails above 60 s.
 
 ## PR 8: shrink the journeys
 
-- [ ] Depends on: PR 7.
-- [ ] Files: `.claude/skills/verify/scripts/journeys/` (delete `cross-user.sh`, `client-encrypted.sh`, `keys.sh` and `verifier.sh`; add `smoke.sh`), `SKILL.md`, `features/*.md`.
-- [ ] Change: `smoke.sh` drives one user through what the frontend does in a session, with real tokens: create a bundle, then create, read, update and delete a category, an item and a record. Each feature file points to the Go test that proves its rules, and to `smoke.sh` for the end-to-end path.
-- [ ] Result: the verify skill runs two journeys, `auth.sh` and `smoke.sh`.
-- [ ] Unit: `go test ./...` with a database passes.
-- [ ] Live: `up.sh`, `auth.sh`, `smoke.sh`. Pass: both exit 0, and `server.log` holds no value that `smoke.sh` sent.
-- [ ] Perf: metric is the wall time from `up.sh` to the end of `smoke.sh`. Compare it with PR 4's median. Fails if it is slower.
+Merged as [wickker/vault#44](https://github.com/wickker/vault/pull/44) on 2026-12-09. Verifier: PASS+NOTES at 1de4c0f, then PASS+NOTES at 3a304cb. The fix commit made `up.sh`'s Postgres wait stop failing on SIGPIPE (6 to 58 s down to about 5 s) and moved two key-bundle checks from the deleted journeys into Go tests. Journeys-only median 56.3 s on the base, 31.3 s on the head.
+
+- [x] Depends on: PR 7.
+- [x] Files: `.claude/skills/verify/scripts/journeys/` (delete `cross-user.sh`, `client-encrypted.sh`, `keys.sh` and `verifier.sh`; add `smoke.sh`), `SKILL.md`, `features/*.md`.
+- [x] Change: `smoke.sh` drives one user through what the frontend does in a session, with real tokens: create a bundle, then create, read, update and delete a category, an item and a record. Each feature file points to the Go test that proves its rules, and to `smoke.sh` for the end-to-end path.
+- [x] Result: the verify skill runs two journeys, `auth.sh` and `smoke.sh`.
+- [x] Unit: `go test ./...` with a database passes.
+- [x] Live: `up.sh`, `auth.sh`, `smoke.sh`. Pass: both exit 0, and `server.log` holds no value that `smoke.sh` sent.
+- [x] Perf: metric is the wall time from `up.sh` to the end of `smoke.sh`. Compare it with PR 4's median. Fails if it is slower.
 
 ## PR 5c: CORS parses `FRONTEND_ORIGINS` like auth
 
-- [ ] Depends on: PR 8.
-- [ ] Files: `middleware/cors.go`, `middleware/auth.go` if the shared parser moves, a test in `middleware/`.
-- [ ] Change: outside dev, CORS allows exactly the origins `parseOrigins` returns (trimmed, empty entries skipped), the same set auth checks `azp` against. Fixes [wickker/vault#40](https://github.com/wickker/vault/issues/40).
-- [ ] Result: `https://a.example, https://b.example` and `https://a.example,` start the server, and both origins get CORS headers. Today each panics at startup.
-- [ ] Unit: a test builds the CORS middleware from those two values without a panic, and a preflight from each listed origin gets `Access-Control-Allow-Origin` while an unlisted origin does not.
-- [ ] Live: start the binary with `ENV` not dev and `FRONTEND_ORIGINS` set to each value above. Pass: it starts, and a preflight `OPTIONS` from a listed origin gets the header. Then `auth.sh` and `smoke.sh` on a fresh `up.sh`. Pass: both exit 0.
-- [ ] Perf: none.
+Merged as [wickker/vault#46](https://github.com/wickker/vault/pull/46) on 2026-12-09. Verifier: PASS+NOTES at d987f6e. Three values that crashed startup now start, and allowed origins get byte-identical headers. [wickker/vault#40](https://github.com/wickker/vault/issues/40) closes when R-BE reaches `main`.
+
+- [x] Depends on: PR 8.
+- [x] Files: `middleware/cors.go`, `middleware/auth.go` if the shared parser moves, a test in `middleware/`.
+- [x] Change: outside dev, CORS allows exactly the origins `parseOrigins` returns (trimmed, empty entries skipped), the same set auth checks `azp` against. Fixes [wickker/vault#40](https://github.com/wickker/vault/issues/40).
+- [x] Result: `https://a.example, https://b.example` and `https://a.example,` start the server, and both origins get CORS headers. Today each panics at startup.
+- [x] Unit: a test builds the CORS middleware from those two values without a panic, and a preflight from each listed origin gets `Access-Control-Allow-Origin` while an unlisted origin does not.
+- [x] Live: start the binary with `ENV` not dev and `FRONTEND_ORIGINS` set to each value above. Pass: it starts, and a preflight `OPTIONS` from a listed origin gets the header. Then `auth.sh` and `smoke.sh` on a fresh `up.sh`. Pass: both exit 0.
+- [x] Perf: none.
 
 ## PR 5b: auth without a Clerk call per request
 
-- [ ] Depends on: PR 5c.
-- [ ] Files: `middleware/auth.go`, `reqctx/reqctx.go`, `services/service.go`, the Go tests that put a user in the context, `CLAUDE.md`, `SKILL.md`, `features/auth.md`.
-- [ ] Change: auth verifies the JWT against a cached Clerk JWK, looked up by `kid`. An unknown `kid` fetches the key set again, at most once every few seconds, so a key rotation still works. Auth drops `user.Get` and stores only `claims.Subject`. `reqctx` holds a user ID string, and `caller` returns it.
-- [ ] Result: a protected call makes no request to Clerk once the key is cached. The `azp` check, expiry check and 401 bodies stay as they are.
-- [ ] Unit: tests cover a cached key, an unknown `kid` that triggers one refetch, a refetch that fails (401, not a panic), and no more than one refetch inside the limit window.
-- [ ] Live: `auth.sh` and `smoke.sh` on a fresh `up.sh`. Pass: both exit 0, with the same statuses as before. Count requests from the server to Clerk during the run. Pass: one key fetch at most, and no user lookups.
-- [ ] Perf: metric is the median server time per protected call in `server.log`, and the journeys-only wall time, 3 runs each on base and head. Fails if either is slower.
+Merged as [wickker/vault#47](https://github.com/wickker/vault/pull/47) on 2026-12-09. Median server time per protected call went from 476.8 ms to 1.4 ms, and journeys-only time from 34.4 s to 12.6 s. One run made 1 key fetch and 0 user lookups, against 41 and 38 on the base. Four review rounds: the first PASS+NOTES at 8e03d95 (38 attack cases, all refused) asked for an hourly key refresh; a FAIL at 43b369c found cached-kid requests queued behind a hanging refresh; PASS+NOTES at c3cf575 found unknown kids could build an unbounded queue while Clerk hung; PASS+NOTES at ec8bdeb.
+
+- [x] Depends on: PR 5c.
+- [x] Files: `middleware/auth.go`, `reqctx/reqctx.go`, `services/service.go`, the Go tests that put a user in the context, `CLAUDE.md`, `SKILL.md`, `features/auth.md`.
+- [x] Change: auth verifies the JWT against a cached Clerk JWK, looked up by `kid`. An unknown `kid` fetches the key set again, at most once every few seconds, so a key rotation still works. Auth drops `user.Get` and stores only `claims.Subject`. `reqctx` holds a user ID string, and `caller` returns it.
+- [x] Result: a protected call makes no request to Clerk once the key is cached. The `azp` check, expiry check and 401 bodies stay as they are.
+- [x] Unit: tests cover a cached key, an unknown `kid` that triggers one refetch, a refetch that fails (401, not a panic), and no more than one refetch inside the limit window.
+- [x] Live: `auth.sh` and `smoke.sh` on a fresh `up.sh`. Pass: both exit 0, with the same statuses as before. Count requests from the server to Clerk during the run. Pass: one key fetch at most, and no user lookups.
+- [x] Perf: metric is the median server time per protected call in `server.log`, and the journeys-only wall time, 3 runs each on base and head. Fails if either is slower.
 
 ## PR S2: end-of-phase sync
 
