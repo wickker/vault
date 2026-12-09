@@ -36,5 +36,6 @@ Steps:
 - Every 401 body is `{"message":"unauthorized"}`. It never holds Clerk's error text, so the body does not tell a bad signature from an expired token.
 - A token expires after 60 seconds. Get each token through `api.sh` or `token.sh` just before the call. `token.sh` reuses a minted token for 50 seconds. An old copied token gets 401 for the wrong reason.
 - The `missing` variant comes from the Clerk Backend API. It is a real token with a valid signature. A 200 for it is a real security hole.
-- `middleware/auth.go` splits `FRONTEND_ORIGINS` on commas and accepts an `azp` only when it equals one entry exactly. Case and substrings don't match.
+- `middleware/auth.go` splits `FRONTEND_ORIGINS` on commas, trims each entry and skips empty ones, then accepts an `azp` only when it equals one entry exactly. Case and substrings don't match.
+- Outside dev, `middleware/cors.go` allows the same origin set, so a value auth accepts can't crash CORS at startup. `TestCorsAllowsTheOriginsAuthAllows` proves it. In dev, CORS allows any origin.
 - `main.go` attaches the auth middleware to the `protected` route group. A route registered outside that group gets no auth check. A `/protected` path that matches no spec route is not in the group either: `curl -s localhost:9000/protected/nope` gets `404 {"message":"not found"}` with no token, not 401.
