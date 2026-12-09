@@ -35,7 +35,7 @@ Steps:
 
 - `order_by` is required. A call without it gets 400 from the OpenAPI validation. That is not a bug in the handler.
 - A `category_id` that is deleted, does not exist, or belongs to another user gets `404 {"message":"not found"}` on create and update. The insert and the update select the category in SQL, so no row means 404.
-- `utils.Number.ToPgInt4` treats a `category_id` of 0 as no category in the `GET /items` filter only. Create and update pass it through, so 0 gets 404 like any missing category.
+- `pgInt4` in `services/pgtypes.go` treats a `category_id` of 0 as no category in the `GET /items` filter only. Create and update pass it through, so 0 gets 404 like any missing category.
 - Search runs `ILIKE '%phrase%'` on version 1 names in SQL. Version 1 rows can only exist from before the redesign or from a SQL seed. Version 2 items always pass the search, because the server cannot read their names, so the frontend filters them. `order_by=name_*` sorts version 2 names by their ciphertext, so the frontend sorts them too. `category_id` still filters in SQL for both versions.
 - A version 2 name has no length limit. A version 1 write never reaches the database, so the 255-character check constraint on version 1 rows is no longer reachable through the API.
 - A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.

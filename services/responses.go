@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"vault/openapi"
+	"vault/reqctx"
 )
 
 type errorResponse struct {
@@ -27,7 +28,7 @@ func conflict(message string) errorResponse { return clientError(http.StatusConf
 
 func serverError(ctx context.Context) errorResponse {
 	message := "internal error"
-	if id, ok := ctx.Value("requestId").(string); ok {
+	if id, ok := reqctx.RequestID(ctx); ok {
 		message = fmt.Sprintf("internal error (request ID %s)", id)
 	}
 	return clientError(http.StatusInternalServerError, message)

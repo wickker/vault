@@ -12,9 +12,8 @@ import (
 	"github.com/rs/zerolog"
 	"vault/db/sqlc"
 	"vault/openapi"
+	"vault/reqctx"
 )
-
-type visit func(http.ResponseWriter) error
 
 func TestNoRowsReturns404(t *testing.T) {
 	name := "x"
@@ -58,8 +57,8 @@ func TestNoRowsReturns404(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := context.WithValue(context.Background(), "logger", zerolog.Nop())
-			ctx = context.WithValue(ctx, "user", &clerk.User{ID: "user_b"})
+			ctx := reqctx.WithLogger(context.Background(), zerolog.Nop())
+			ctx = reqctx.WithUser(ctx, &clerk.User{ID: "user_b"})
 			svc := NewVaultService(sqlc.New(&fakeDB{failErr: pgx.ErrNoRows}), nil)
 
 			write, err := tt.call(svc, ctx)

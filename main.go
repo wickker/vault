@@ -25,6 +25,7 @@ import (
 	"vault/db/sqlc"
 	"vault/middleware"
 	"vault/openapi"
+	"vault/reqctx"
 	"vault/services"
 )
 
@@ -85,6 +86,8 @@ func setupGin(envCfg config.EnvConfig) *gin.Engine {
 		gin.SetMode(gin.ReleaseMode)
 	}
 	r := gin.Default()
+	// Handlers read the user, logger and request ID from the request context through the *gin.Context they receive.
+	r.ContextWithFallback = true
 	r.Use(middleware.Cors(envCfg))
 	r.Use(middleware.RequestID())
 
@@ -114,17 +117,8 @@ func gracefulShutdown(server *http.Server) {
 	}
 }
 
-func requestLogger(c *gin.Context) zerolog.Logger {
-	if l, ok := c.Get("logger"); ok {
-		if rl, ok := l.(zerolog.Logger); ok {
-			return rl
-		}
-	}
-	return log.Logger
-}
-
 func validationErrorHandler(c *gin.Context, message string, statusCode int) {
-	logger := requestLogger(c)
+	logger := reqctx.Logger(c)
 	logger.Warn().Str("method", c.Request.Method).Int("status", statusCode).Str("validator", message).Msg("Request failed OpenAPI validation.")
 
 	clientMessage := "invalid request"
@@ -135,7 +129,7 @@ func validationErrorHandler(c *gin.Context, message string, statusCode int) {
 }
 
 func errorHandler(c *gin.Context, err error, statusCode int) {
-	logger := requestLogger(c)
+	logger := reqctx.Logger(c)
 	logger.Err(err).Str("method", c.Request.Method).Msg("Error occurred on request.")
 
 	message := err.Error()

@@ -10,6 +10,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"vault/openapi"
+	"vault/reqctx"
 )
 
 type originSet map[string]struct{}
@@ -58,7 +59,7 @@ func Auth(frontendOrigins string) gin.HandlerFunc {
 			return
 		}
 
-		c.Set("user", u)
+		c.Request = c.Request.WithContext(reqctx.WithUser(c.Request.Context(), u))
 		c.Next()
 	}
 }

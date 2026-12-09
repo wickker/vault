@@ -13,6 +13,7 @@ import (
 	"github.com/rs/zerolog"
 	"vault/db/sqlc"
 	"vault/openapi"
+	"vault/reqctx"
 )
 
 const requestID = "0197a2b4-7c3e-7000-8000-000000000001"
@@ -27,9 +28,9 @@ func TestServerErrorHidesTheWrappedError(t *testing.T) {
 	v2 := openapi.EncVersionClient
 	for _, leak := range leaks {
 		t.Run(leak, func(t *testing.T) {
-			ctx := context.WithValue(context.Background(), "logger", zerolog.Nop())
-			ctx = context.WithValue(ctx, "requestId", requestID)
-			ctx = context.WithValue(ctx, "user", &clerk.User{ID: "user_a"})
+			ctx := reqctx.WithLogger(context.Background(), zerolog.Nop())
+			ctx = reqctx.WithRequestID(ctx, requestID)
+			ctx = reqctx.WithUser(ctx, &clerk.User{ID: "user_a"})
 			svc := NewVaultService(sqlc.New(&fakeDB{failErr: errors.New(leak)}), nil)
 
 			resp, err := svc.UpdateCategory(ctx, openapi.UpdateCategoryRequestObject{CategoryId: 1, Body: &openapi.UpdateCategoryJSONRequestBody{Name: "x", Color: "#fff", EncVersion: &v2}})
@@ -65,7 +66,7 @@ func TestServerErrorWithoutRequestID(t *testing.T) {
 }
 
 func TestMissingUserReturns401(t *testing.T) {
-	ctx := context.WithValue(context.Background(), "logger", zerolog.Nop())
+	ctx := reqctx.WithLogger(context.Background(), zerolog.Nop())
 	svc := NewVaultService(sqlc.New(&fakeDB{}), nil)
 
 	resp, err := svc.GetCategories(ctx, openapi.GetCategoriesRequestObject{})

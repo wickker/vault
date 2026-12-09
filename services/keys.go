@@ -11,12 +11,10 @@ import (
 
 // (GET /keys)
 func (v *VaultService) GetKeys(ctx context.Context, _ openapi.GetKeysRequestObject) (openapi.GetKeysResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.GetKeys4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	row, err := v.queries.GetUserKeys(ctx, user.ID)
 	if err != nil {
@@ -37,12 +35,10 @@ func (v *VaultService) GetKeys(ctx context.Context, _ openapi.GetKeysRequestObje
 
 // (POST /keys)
 func (v *VaultService) CreateKeys(ctx context.Context, request openapi.CreateKeysRequestObject) (openapi.CreateKeysResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.CreateKeys4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	kdfParams, _ := json.Marshal(request.Body.KdfParams)
 
@@ -74,12 +70,10 @@ func (v *VaultService) CreateKeys(ctx context.Context, request openapi.CreateKey
 
 // (PUT /keys/password)
 func (v *VaultService) UpdatePasswordKey(ctx context.Context, request openapi.UpdatePasswordKeyRequestObject) (openapi.UpdatePasswordKeyResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.UpdatePasswordKey4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	kdfParams, _ := json.Marshal(request.Body.KdfParams)
 
@@ -117,12 +111,10 @@ func (v *VaultService) UpdatePasswordKey(ctx context.Context, request openapi.Up
 
 // (PUT /keys/verifier)
 func (v *VaultService) SetKeyVerifier(ctx context.Context, request openapi.SetKeyVerifierRequestObject) (openapi.SetKeyVerifierResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	user, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.SetKeyVerifier4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	rows, err := v.queries.SetKeyVerifier(ctx, sqlc.SetKeyVerifierParams{
 		VerifierHash: hashVerifier(&request.Body.Verifier),

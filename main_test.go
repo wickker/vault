@@ -1,17 +1,20 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/gin-gonic/gin"
 	ginmiddleware "github.com/oapi-codegen/gin-middleware"
 
 	"vault/config"
 	"vault/middleware"
+	"vault/reqctx"
 )
 
 func TestSetupGinMode(t *testing.T) {
@@ -112,4 +115,66 @@ func TestUnknownRouteReturnsOpenAPIError(t *testing.T) {
 	if rec.Header().Get("X-Request-Id") == "" {
 		t.Error("missing X-Request-Id header")
 	}
+}
+
+// A strict handler receives the *gin.Context as its context.Context. This
+// drives that path through the real router setup.
+func TestHandlersReadTypedContextValuesThroughGin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	type seen struct {
+		userID    string
+		userOK    bool
+		requestID string
+		idOK      bool
+		logged    string
+	}
+	run := func(t *testing.T, router *gin.Engine) (seen, string) {
+		var got seen
+		var logs strings.Builder
+		router.GET("/probe", func(c *gin.Context) {
+			handler := func(ctx context.Context) {
+				u, ok := reqctx.User(ctx)
+				if ok {
+					got.userID = u.ID
+				}
+				got.userOK = ok
+				got.requestID, got.idOK = reqctx.RequestID(ctx)
+				logger := reqctx.Logger(ctx).Output(&logs)
+				logger.Info().Msg("probe")
+				got.logged = logs.String()
+			}
+			handler(c)
+		})
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/probe", nil))
+		return got, rec.Header().Get("X-Request-Id")
+	}
+	storeUser := func(c *gin.Context) {
+		c.Request = c.Request.WithContext(reqctx.WithUser(c.Request.Context(), &clerk.User{ID: "user_a"}))
+	}
+
+	t.Run("setupGin engine", func(t *testing.T) {
+		router := setupGin(config.EnvConfig{Env: "dev", FrontendOrigins: "http://localhost:5173"})
+		router.Use(storeUser)
+		got, header := run(t, router)
+		if !got.userOK || got.userID != "user_a" {
+			t.Errorf("user = %q, %v", got.userID, got.userOK)
+		}
+		if !got.idOK || got.requestID == "" || got.requestID != header {
+			t.Errorf("request ID = %q, header %q", got.requestID, header)
+		}
+		if !strings.Contains(got.logged, `"request_id":"`+header+`"`) {
+			t.Errorf("logger lacks the request ID: %s", got.logged)
+		}
+	})
+
+	t.Run("engine without ContextWithFallback sees nothing", func(t *testing.T) {
+		router := gin.New()
+		router.Use(middleware.RequestID(), storeUser)
+		got, _ := run(t, router)
+		if got.userOK || got.idOK {
+			t.Errorf("got user %v, request ID %v, want neither", got.userOK, got.idOK)
+		}
+	})
 }

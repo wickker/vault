@@ -7,9 +7,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"vault/db/sqlc"
 	"vault/openapi"
+	"vault/reqctx"
 )
 
 type VaultService struct {
@@ -28,24 +28,17 @@ func NewVaultService(queries *sqlc.Queries, dbPool *pgxpool.Pool) *VaultService 
 	}
 }
 
-func (v *VaultService) getLogger(c context.Context) zerolog.Logger {
-	logger, ok := c.Value("logger").(zerolog.Logger)
+// caller returns the signed-in user and a logger that carries their ID. The
+// error means there is no user, and the handler answers 401.
+func (v *VaultService) caller(ctx context.Context) (*clerk.User, zerolog.Logger, error) {
+	logger := reqctx.Logger(ctx)
+	user, ok := reqctx.User(ctx)
 	if !ok {
-		log.Warn().Msg("Unable to get logger from Gin context, defaulting to global logger.")
-		return log.Logger
+		err := errors.New("failed to read clerk user from context")
+		logger.Err(err).Msg("Unable to read clerk user from context.")
+		return nil, logger, err
 	}
-	return logger
-}
-
-func (v *VaultService) getUser(c context.Context) (*clerk.User, error) {
-	logger := v.getLogger(c)
-	user, ok := c.Value("user").(*clerk.User)
-	if !ok {
-		err := errors.New("failed to parse clerk user from context")
-		logger.Err(err).Msg("Unable to parse clerk user from context.")
-		return nil, err
-	}
-	return user, nil
+	return user, logger.With().Str("user_id", user.ID).Logger(), nil
 }
 
 func encVersion(sent *openapi.EncVersion) openapi.EncVersion {
