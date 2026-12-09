@@ -4,12 +4,14 @@ A user groups items into categories. Each category has a name and a color. The u
 
 ## Sub-features
 
-- `cat-create`: Create a category with `name` and `color`.
-- `cat-list`: List the user's categories.
-- `cat-update`: Change the name or the color.
-- `cat-delete`: Soft-delete a category that has no items.
+- `cat-create`: Create a category with `name` and `color`. Proof: `journeys/smoke.sh` step `create-category`.
+- `cat-list`: List the user's categories. Proof: `TestDBListsHoldOnlyTheCallersRows`, and `smoke.sh` steps `list-categories` and `b-lists-categories`.
+- `cat-update`: Change the name or the color. Proof: `smoke.sh` step `update-category`, and `TestDBOtherUsersRowsAreNotFound` for another user's category.
+- `cat-delete`: Soft-delete a category that has no items. Proof: `TestDBCategoryWithItemsCannotBeDeleted` and `TestDBDeletesAreSoft`, and `smoke.sh` steps `delete-category` and the `deleted_at` check after it.
 - `cat-default-migration`: `db/schemas/v5.sql` gives every user whose live items point at another user's category a version 1 "Default" (`#F4C578`) and repoints those items at it. It only inserts and updates, and a second run changes nothing.
-- `cat-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A write without `enc_version` is version 1 and gets 409. `enc_version` 3 gets 400 from the OpenAPI enum. Every response carries the row's `enc_version`.
+- `cat-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A write without `enc_version` is version 1 and gets 409. `enc_version` 3 gets 400 from the OpenAPI enum. Every response carries the row's `enc_version`. Proof: `TestDBVersionTwoBytesAreStoredAsSent` and `TestDBVersionOneWritesGet409AndChangeNothing`. `smoke.sh` steps `enc-version-3` (400) and `version-1-write` (409) prove the validator and the 409 body over HTTP.
+
+`cat-default-migration` and the color length have no test or journey. Drive them with the steps below.
 
 ## How to get to it (user POV)
 
@@ -37,6 +39,6 @@ Steps:
 
 - A category that still has items cannot be deleted. The API returns 409 with `"category still has items associated with it"`. Delete or move the items first.
 - A name is `TEXT COLLATE "unicode"`. A version 2 name has no limit. A version 1 write gets 409 before it reaches the database, so the 255-character check constraint on version 1 rows is no longer reachable through the API. An empty name fails the OpenAPI validation with 400 before any handler runs.
-- `journeys/client-encrypted.sh` drives version 2 categories, items, and records together. A `PUT` sets the row's `enc_version` to the one it sends.
-- A write with `enc_version` 1, or with no `enc_version`, gets `409` for every user, with or without a key bundle. `services/encversion_db_test.go` proves it, against a real Postgres, for create and update on categories, items and records, and that no row changes. `journeys/client-encrypted.sh` drives one live case, a `POST /categories`.
+- `journeys/smoke.sh` creates and updates a version 2 category, item and record together. A `PUT` sets the row's `enc_version` to the one it sends.
+- A write with `enc_version` 1, or with no `enc_version`, gets `409` for every user, with or without a key bundle. `services/encversion_db_test.go` proves it, against a real Postgres, for create and update on categories, items and records, and that no row changes. `journeys/smoke.sh` drives one live case, a `POST /categories`.
 - Before PR 14 the frontend listed a fake "Default" with id 1. Items saved to it attached to whichever user owned row 1. The frontend now creates a real version 2 "Default" for each user, and `v5.sql` repairs the old rows. `v5.sql` reuses a live version 1 category the user already named "Default". Items whose `category_id` has no row, and soft-deleted items, are not touched.

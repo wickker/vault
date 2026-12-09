@@ -4,12 +4,12 @@ An item is one entry in the vault, such as "Gmail". It belongs to a category and
 
 ## Sub-features
 
-- `item-create`: Create an item with `name` and `category_id`. The category must be the caller's own and not deleted.
-- `item-list`: List items. `order_by` is required. `search_phrase` and `category_id` are optional.
-- `item-search`: `search_phrase` matches any part of a version 1 name and ignores case. Version 2 items always match.
-- `item-update`: Change the name or the category. The new category must be the caller's own and not deleted.
-- `item-delete`: Soft-delete the item and all of its records in one transaction.
-- `item-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A write without `enc_version` is version 1 and gets 409. Every response carries the row's `enc_version`.
+- `item-create`: Create an item with `name` and `category_id`. The category must be the caller's own and not deleted. Proof: `TestDBDeletesAreSoft` (deleted category gets 404), `TestDBOtherUsersRowsAreNotFound` (another user's category gets 404), and `journeys/smoke.sh` step `create-item`.
+- `item-list`: List items. `order_by` is required. `search_phrase` and `category_id` are optional. Proof: `TestDBListsHoldOnlyTheCallersRows`, and `smoke.sh` step `list-items`, which sends all three.
+- `item-search`: `search_phrase` matches any part of a version 1 name and ignores case. Version 2 items always match. Proof: `TestDBVersionOneRowsReadAsStored`, and `smoke.sh` step `list-items` with a phrase no name holds.
+- `item-update`: Change the name or the category. The new category must be the caller's own and not deleted. Proof: `TestDBOtherUsersRowsAreNotFound` and `TestDBDeletesAreSoft`, and `smoke.sh` step `update-item`.
+- `item-delete`: Soft-delete the item and all of its records in one transaction. Proof: `TestDBDeletingAnItemDeletesItsRecords` and `TestDBDeletesAreSoft`, and `smoke.sh` step `delete-item`.
+- `item-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A write without `enc_version` is version 1 and gets 409. Every response carries the row's `enc_version`. Proof: `TestDBVersionTwoBytesAreStoredAsSent` and `TestDBVersionOneWritesGet409AndChangeNothing`.
 
 ## How to get to it (user POV)
 
@@ -39,4 +39,4 @@ Steps:
 - Search runs `ILIKE '%phrase%'` on version 1 names in SQL. Version 1 rows can only exist from before the redesign or from a SQL seed. Version 2 items always pass the search, because the server cannot read their names, so the frontend filters them. `order_by=name_*` sorts version 2 names by their ciphertext, so the frontend sorts them too. `category_id` still filters in SQL for both versions.
 - A version 2 name has no length limit. A version 1 write never reaches the database, so the 255-character check constraint on version 1 rows is no longer reachable through the API.
 - A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.
-- A write with `enc_version` 1, or with no `enc_version`, gets `409` for every user, with or without a key bundle. `services/encversion_db_test.go` proves it, against a real Postgres, for create and update on categories, items and records, and that no row changes. `journeys/client-encrypted.sh` drives one live case, a `POST /categories`.
+- A write with `enc_version` 1, or with no `enc_version`, gets `409` for every user, with or without a key bundle. `services/encversion_db_test.go` proves it, against a real Postgres, for create and update on categories, items and records, and that no row changes. `journeys/smoke.sh` drives one live case, a `POST /categories`.
