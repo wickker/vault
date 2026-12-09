@@ -23,14 +23,14 @@ Only one instance can run, because `main.go` hard-codes port 9000. If a process 
 
 `up.sh` does these steps in order:
 
-1. Removes any old `vault-verify-pg` container and starts a new `postgres:17` container on port 55432.
+1. Removes any old `vault-verify-pg` container and starts a new `postgres:17` container on port 55432. It pulls `postgres:17` only when `docker image inspect` finds no local copy.
 2. Waits until the image finishes its first-start setup.
 3. Applies every `db/schemas/v*.sql` file in order, and stops on the first SQL error.
 4. Builds the repo with `go build` and starts the binary with the test environment.
 5. Waits until `GET /` returns 200.
 6. Creates the two Clerk test users if they do not exist.
 
-The instance is ready when `up.sh` prints `up: api=http://localhost:9000 pid=... evidence=<dir>`. A run takes about 10 seconds. The first run also downloads the Postgres image.
+The instance is ready when `up.sh` prints `up: api=http://localhost:9000 pid=... evidence=<dir>`. `up.sh` takes 6 to 22 seconds, with no pull. The first run also downloads the Postgres image.
 
 After you change Go code, run `down.sh` and then `up.sh` to rebuild. `doctor.sh` reports a stale binary.
 
@@ -60,7 +60,7 @@ Run it first when anything looks wrong. Drive the instance only when it exits wi
 .claude/skills/verify/scripts/token.sh a good
 ```
 
-The first command prints both user IDs. The second prints a JWT for user A. A Clerk session JWT expires after 60 seconds, so get a new one for each request. `api.sh` does this for you.
+The first command prints both user IDs. The second prints a JWT for user A. A Clerk session JWT expires after 60 seconds. `token.sh` saves each minted JWT with its mint time in `.verify/state/clerk/jwt-<user>-<variant>` and reuses it for 50 seconds, then mints a new one. This holds for `missing` too. `down.sh` deletes the cache. `api.sh` calls `token.sh` for you, so a full journey run mints about one token per user and variant a minute, not one per call.
 
 | Variant | `azp` claim | Source |
 | --- | --- | --- |
@@ -138,6 +138,8 @@ The Clerk test users stay, because the next run uses them again. To delete them,
 Keep this section true. A PR that changes the result of a journey also updates this section. `.github/scripts/check-docs.sh` asks for that update when a PR changes the auth code, a service, or a schema.
 
 These results are from 2026-12-08, on `main` at bc27b43, which includes the removal of `ENCRYPTION_KEY` in #30. Every journey ran in one pass, in the order listed under Drive, on one fresh database, with `keys.sh` last.
+
+On 2026-12-09, PR 4 of the backend cleanup added the JWT reuse and the local-image check above. A full run is `up.sh`, then `auth.sh`, `cross-user.sh`, `client-encrypted.sh`, `verifier.sh` and `keys.sh`, timed to the end of `keys.sh` and not counting `down.sh`. Each side ran 3 times, alternating, on the same 8-core Mac. The release branch head at 58ed93d had a median of 153.6 s (range 147.7 to 165.1 s). This branch had a median of 59.8 s (range 55.6 to 68.7 s). Every journey exited 0 on all six runs, and the status code on each of the 76 `calls.log` lines matched between each baseline and branch pair. The remaining time is the API's own work on each protected call, about 0.4 to 0.6 s for a call with a cached token while `GET /` takes 1 ms, plus a 0.9 to 1.5 s mint per user and variant each minute.
 
 On 2026-12-09, PR 3 of the backend cleanup removed `GET /migration/status`, `journeys/migration.sh` and `journeys/default-category.sh`. `GET /migration/status` now returns `404 {"message":"not found"}`. The version 1 write block stays, and `journeys/client-encrypted.sh` and `services/stale_client_test.go` still prove it. The five journeys below ran on this branch and gave the same results as on 2026-12-08.
 
