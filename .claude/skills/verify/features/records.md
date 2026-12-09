@@ -34,7 +34,7 @@ Steps:
 - **Version 1 write.** Run the create above without `enc_version`, then with `"enc_version":1`. Both get the 409 above, for a user with a key bundle and for one without. The row count does not change.
 - **Check the log.** Run `grep -c -e hunter2-verify -e new-verify <evidence>/server.log`. The output is `0`.
 
-For random base64 names and values, and for a version 1 row that a SQL seed inserted, run `scripts/journeys/client-encrypted.sh`. It passes when each row, read as hex, equals the hex of the sent string, the reads return the same strings, a seeded version 1 item reads back with a version 1 and a version 2 record, a version 1 category name over 255 characters gets 409, and `server.log` holds none of the values.
+For random base64 names and values, and for a version 1 row that a SQL seed inserted, run `scripts/journeys/client-encrypted.sh`. It passes when each row, read as hex, equals the hex of the sent string, the reads return the same strings, a seeded version 1 item reads back with a version 1 and a version 2 record, a version 1 `POST /categories` gets 409, and `server.log` holds none of the values.
 
 ## Gotchas
 
@@ -44,5 +44,5 @@ For random base64 names and values, and for a version 1 row that a SQL seed inse
 - Each row has its own `enc_version`. A version 2 record can sit under a version 1 item, and `GET /records` returns the item's `enc_version` beside its name.
 - Records sort by `name` in SQL. Version 2 names sort by ciphertext, so the frontend sorts them.
 - A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.
-- A write without `enc_version` counts as version 1 and gets `409`, for every user. The 409 comes before the item or record lookup, so a version 1 write to a missing item or to another user's item gets 409, not 404. `journeys/client-encrypted.sh` and `services/stale_client_test.go` prove it.
+- A write without `enc_version` counts as version 1 and gets `409`, for every user. The 409 comes before the item or record lookup, so a version 1 write to a missing item or to another user's item gets 409, not 404. `services/stale_client_test.go` proves it for create and update on categories, items and records. `journeys/client-encrypted.sh` drives one live case, a `POST /categories`.
 - `name` and `value` need at least 1 character. An empty string gets 400 from the OpenAPI validator, and the spec sets no maximum.
