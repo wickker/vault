@@ -6,7 +6,7 @@ Each user has one key bundle: two wrapped copies of a random vault key, plus wha
 
 - `keys-get`: Read the caller's bundle. 404 until the caller creates one. Proof: `TestDBKeyBundleCreateReadAndStoreAsSent` and `TestDBKeyBundlesArePerUser`, and `journeys/smoke.sh` steps `no-bundle`, `read-bundle` and `b-has-no-bundle`.
 - `keys-create`: Create the bundle once. A second create gets 409. Proof: `TestDBKeyBundleCreateReadAndStoreAsSent` (stored bytes, the 409 and that it changes nothing) and `TestDBKeyBundlesArePerUser`. `smoke.sh` step `create-bundle` proves the bytes the real binary stores, and the four bundle 400 steps prove the shape checks.
-- `keys-replace-password`: Replace the password copy, its salt, and its KDF parameters. The recovery copy stays. The frontend uses this for recovery. Once the bundle has a verifier, the call must carry it. Proof: `TestDBReplacePasswordKeepsTheRecoveryCopy` and `TestDBVerifierGatesPasswordReplacement` (403 `forbidden` and no change for a wrong, missing or other verifier). `smoke.sh` steps `wrong-verifier` and `replace-password-copy` prove the same path with real tokens.
+- `keys-replace-password`: Replace the password copy, its salt, and its KDF parameters. The recovery copy stays. The frontend uses this for recovery. Once the bundle has a verifier, the call must carry it. Proof: `TestDBReplacePasswordKeepsTheRecoveryCopy` and `TestDBVerifierGatesPasswordReplacement` (403 `forbidden` and no change for a wrong or missing verifier). `smoke.sh` steps `wrong-verifier` and `replace-password-copy` prove the same path with real tokens.
 - `keys-verifier`: Set the bundle's verifier with `PUT /keys/verifier`. The first write wins. Sending the same verifier again gets 204, and a different one gets 409. Proof: `TestDBVerifierBackfillFirstWriteWins` and `TestDBPasswordReplacementCanSetTheFirstVerifier`. `smoke.sh` step `set-verifier` proves the 204.
 
 ## Bundle format, version 1
@@ -53,7 +53,7 @@ make test-db
 .claude/skills/verify/scripts/journeys/smoke.sh
 ```
 
-The `TestDBKey*` and `TestDBVerifier*` tests in `services/keys_db_test.go` cover the bundle and verifier rules, with no Clerk. `smoke.sh` writes `smoke.txt` to the evidence folder and exits with 0 when every step passes. Its key steps are:
+The six `TestDB*` tests in `services/keys_db_test.go` cover the bundle and verifier rules, with no Clerk. `smoke.sh` writes `smoke.txt` to the evidence folder and exits with 0 when every step passes. Its key steps are:
 
 - **No bundle.** `GET /keys` as A gets `404 {"message":"not found"}`.
 - **Create.** A's `POST /keys` with random bytes gets 201, and the body equals the sent bundle plus `has_verifier: false`. The `user_keys` row, read with `encode(..., 'hex')`, equals the hex of the bytes that A sent.

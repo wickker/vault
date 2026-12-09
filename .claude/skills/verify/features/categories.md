@@ -6,10 +6,10 @@ A user groups items into categories. Each category has a name and a color. The u
 
 - `cat-create`: Create a category with `name` and `color`. Proof: `journeys/smoke.sh` step `create-category`.
 - `cat-list`: List the user's categories. Proof: `TestDBListsHoldOnlyTheCallersRows`, and `smoke.sh` steps `list-categories` and `b-lists-categories`.
-- `cat-update`: Change the name or the color. Proof: `smoke.sh` step `update-category`, and `TestDBOtherUsersRowsAreNotFound` for another user's category.
+- `cat-update`: Change the name or the color. Proof: `smoke.sh` step `update-category`, which reads the new name and color back from the database, `TestDBOtherUsersRowsAreNotFound` for another user's category, and `TestDBDeletesAreSoft` for a deleted one.
 - `cat-delete`: Soft-delete a category that has no items. Proof: `TestDBCategoryWithItemsCannotBeDeleted` and `TestDBDeletesAreSoft`, and `smoke.sh` steps `delete-category` and the `deleted_at` check after it.
 - `cat-default-migration`: `db/schemas/v5.sql` gives every user whose live items point at another user's category a version 1 "Default" (`#F4C578`) and repoints those items at it. It only inserts and updates, and a second run changes nothing.
-- `cat-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A write without `enc_version` is version 1 and gets 409. `enc_version` 3 gets 400 from the OpenAPI enum. Every response carries the row's `enc_version`. Proof: `TestDBVersionTwoBytesAreStoredAsSent` and `TestDBVersionOneWritesGet409AndChangeNothing`. `smoke.sh` steps `enc-version-3` (400) and `version-1-write` (409) prove the validator and the 409 body over HTTP.
+- `cat-enc-version`: `enc_version` 2 stores and returns the name exactly as sent. A write without `enc_version` is version 1 and gets 409. `enc_version` 3 gets 400 from the OpenAPI enum. Every response carries the row's `enc_version`. Proof: `TestDBVersionTwoBytesAreStoredAsSent`, `TestDBVersionOneWritesGet409AndChangeNothing`, and `TestDBVersionOneRowsReadAsStored` for a version 1 row. `smoke.sh` steps `enc-version-3` (400) and `version-1-write` (409) prove the validator and the 409 body over HTTP.
 
 `cat-default-migration` and the color length have no test or journey. Drive them with the steps below.
 
@@ -32,7 +32,6 @@ Steps:
 - **Check the soft delete.** Run `docker exec vault-verify-pg psql -U vault -d vault -tAc "select deleted_at is not null from categories where id=<id>"`. The output is `t`.
 - **Color too long.** Run `scripts/api.sh a good POST /categories '{"name":"long","color":"###############################","enc_version":2}'` (31 characters). The status is `400` from the OpenAPI validator, and no row is written. The same body on `PUT /categories/<id>` gets `400` too. A 30-character color still gets `201`.
 - **Delete again.** Run the same `DELETE` a second time. The status is `404` and the body is `{"message":"not found"}`. A `PUT` on the deleted category gets the same 404.
-
 - **Default migration.** Read the owner's count first: `select count(*) as items, count(distinct i.clerk_user_id) as users from items i join categories c on c.id = i.category_id where i.deleted_at is null and c.clerk_user_id <> i.clerk_user_id`. Seed with `psql` (the API refuses the write): `update items set category_id=<A's category> where id=<B's item>`. Apply with `docker exec -i vault-verify-pg psql -U vault -d vault -v ON_ERROR_STOP=1 < db/schemas/v5.sql`. The count reads `0|0`, B's item points at B's own "Default" (`enc_version` 1), A's category row is unchanged, and a second run changes nothing.
 
 ## Gotchas

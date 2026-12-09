@@ -74,6 +74,7 @@ check "recovery copy is unchanged" "$(field .wrapped_key_recovery)" "$(jq -r .wr
 
 log "== categories, items and records: create, read, update (A)"
 CAT_NAME="$(opaque 48)"; ITEM_NAME="$(opaque 300)"; REC_NAME="$(opaque 40)"; REC_VALUE="$(opaque 64)"; NEW_VALUE="$(opaque 64)"
+NEW_CAT_NAME="$(opaque 48)"; NEW_ITEM_NAME="$(opaque 300)"
 expect 201 create-category a good POST /categories "$(jq -cn --arg n "$CAT_NAME" '{name:$n,color:"#fff",enc_version:2}')"
 CAT="$(field .id)"; check "name and enc_version" "$(field '[.name, .enc_version] | join("|")')" "$CAT_NAME|2"
 expect 201 create-item a good POST /items "$(jq -cn --arg n "$ITEM_NAME" --argjson c "$CAT" '{name:$n,category_id:$c,enc_version:2}')"
@@ -98,8 +99,10 @@ expect 200 read-mixed a good GET "/records?itemId=$V1_ITEM"
 check "mixed read" "$(field '[.enc_version, (.records | map("\(.name)=\(.value)@\(.enc_version)") | join(","))] | join("|")')" "1|opaque=$REC_VALUE@2,password=legacy-stored-verify@1"
 psql_row "update items set deleted_at = now() where id=$V1_ITEM" >/dev/null
 
-expect 200 update-category a good PUT "/categories/$CAT" "$(jq -cn --arg n "$CAT_NAME" '{name:$n,color:"#000",enc_version:2}')"
-expect 200 update-item a good PUT "/items/$ITEM" "$(jq -cn --arg n "$ITEM_NAME" --argjson c "$CAT" '{name:$n,category_id:$c,enc_version:2}')"
+expect 200 update-category a good PUT "/categories/$CAT" "$(jq -cn --arg n "$NEW_CAT_NAME" '{name:$n,color:"#000",enc_version:2}')"
+check "category in the database is the new name and color" "$(psql_row "select name||'|'||color from categories where id=$CAT")" "$NEW_CAT_NAME|#000"
+expect 200 update-item a good PUT "/items/$ITEM" "$(jq -cn --arg n "$NEW_ITEM_NAME" --argjson c "$CAT" '{name:$n,category_id:$c,enc_version:2}')"
+check "item name in the database is the new string sent" "$(psql_row "select name from items where id=$ITEM")" "$NEW_ITEM_NAME"
 expect 200 update-record a good PUT "/records/$REC" "$(jq -cn --arg n "$REC_NAME" --arg v "$NEW_VALUE" '{name:$n,value:$v,enc_version:2}')"
 check "record value in the database is the new string sent" "$(psql_row "select value from records where id=$REC")" "$NEW_VALUE"
 
@@ -134,8 +137,11 @@ check "body" "$LAST" "$INVALID"
 expect 400 bundle-has-verifier-field b good POST /keys "$(jq -c '.has_verifier=true' <<<"$BUNDLE")"
 check "body" "$LAST" "$INVALID"
 expect 400 bundle-version-2 b good POST /keys "$(jq -c '.version=2' <<<"$BUNDLE")"
+check "body" "$LAST" "$INVALID"
 expect 400 bundle-short-wrapped-key b good POST /keys "$(jq -c '.wrapped_key_password="AAAA"' <<<"$BUNDLE")"
+check "body" "$LAST" "$INVALID"
 expect 400 bundle-extra-field b good POST /keys "$(jq -c '.vault_key="plain"' <<<"$BUNDLE")"
+check "body" "$LAST" "$INVALID"
 expect 404 b-has-no-bundle b good GET /keys
 check "body" "$LAST" "$NOT_FOUND"
 expect 409 version-1-write a good POST /categories "$(jq -cn --arg n "$(printf 'n%.0s' {1..256})" '{name:$n,color:"#fff"}')"
