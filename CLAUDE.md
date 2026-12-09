@@ -12,11 +12,11 @@ The Go REST API behind Vault, a personal password and secrets manager.
 ## Layout
 
 - `openapi/openapi.yaml`: the API contract. `main.go` prefixes every path with `/protected` at runtime, so the spec leaves the prefix out.
-- `services/`: one file per resource, such as `categories.go`, `items.go` and `records.go`. `VaultService` implements `openapi.StrictServerInterface`.
+- `services/`: one file per resource, such as `categories.go`, `items.go` and `records.go`. `VaultService` and its `caller` helper are in `service.go`, and the pgtype helpers are in `pgtypes.go`. `VaultService` implements `openapi.StrictServerInterface`.
 - `db/schemas/`: migrations `vN.sql`, applied in order by hand with `psql`. Add a new `vN.sql` and don't edit old ones.
 - `db/queries/`: sqlc query files. `db/sqlc/` is generated.
 - `middleware/`: CORS, request ID and Clerk auth.
-- `utils/`: pgtype helpers.
+- `reqctx/`: the only owner of the context keys for the user, the request ID and the request logger. Middleware writes through it and services read through it. Never use a string context key.
 
 ## Generated code
 
@@ -32,8 +32,9 @@ Then run `go build ./...` to check the services still satisfy the interface.
 - Scope every query to the Clerk user. Filter by `clerk_user_id`.
 - Deletes are soft. Set `deleted_at = NOW()` and filter `deleted_at IS NULL` on reads.
 - The browser encrypts every name and record value (`enc_version` 2). The server stores and returns them as sent and holds no key. A write with `enc_version` 1, or none, gets 409 for every user. Never log a value.
-- Handlers return typed 4XX/5XX response objects with `openapi.Error` and a nil Go error. Log with `v.getLogger(ctx)` and pass context as fields, such as `user_id`, `item_id` and `record_id`. Never log a value, ciphertext or a whole request.
-- Get the user with `v.getUser(ctx)`. A failure means 401.
+- Handlers return typed 4XX/5XX response objects with `openapi.Error` and a nil Go error. Log with the logger from `v.caller(ctx)` and pass context as fields, such as `user_id`, `item_id` and `record_id`. Never log a value, ciphertext or a whole request.
+- Start each handler with `user, logger, err := v.caller(ctx)`. The logger already carries `user_id`. A failure means 401.
+- Gin passes its own `*gin.Context` as the handler's context. It reads the request context only because `setupGin` sets `ContextWithFallback`, so keep that.
 
 ## Env
 

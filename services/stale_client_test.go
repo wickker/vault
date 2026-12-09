@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog"
 	"vault/db/sqlc"
 	"vault/openapi"
+	"vault/reqctx"
 )
 
 func TestVersionOneWritesAlwaysBlocked(t *testing.T) {
@@ -57,8 +58,8 @@ func TestVersionOneWritesAlwaysBlocked(t *testing.T) {
 	for _, w := range writes {
 		for _, c := range cases {
 			t.Run(w.name+", "+c.name, func(t *testing.T) {
-				ctx := context.WithValue(context.Background(), "logger", zerolog.Nop())
-				ctx = context.WithValue(ctx, "user", &clerk.User{ID: "user_a"})
+				ctx := reqctx.WithLogger(context.Background(), zerolog.Nop())
+				ctx = reqctx.WithUser(ctx, &clerk.User{ID: "user_a"})
 				svc := NewVaultService(sqlc.New(&fakeDB{failErr: pgx.ErrNoRows}), nil)
 
 				write, err := w.call(svc, ctx, c.version)
