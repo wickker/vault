@@ -27,7 +27,7 @@ Never drive an API on port 9000 that `up.sh` did not start.
 
 ## How each rule is proved
 
-- The business rules (scoping, soft deletes, stored as sent, the version 1 block, the key bundle and verifier rules) are proved by Go tests in `services/*_db_test.go`. They call `VaultService` against a real Postgres. Run them with `make test-db`, about 4 s.
+- The business rules (scoping, soft deletes, stored as sent, the version 1 block, the key bundle and verifier rules) are proved by Go tests in `services/*_db_test.go`. They call `VaultService` against a real Postgres. Run them with `make test-db`, about 5 s with the container start.
 - `scripts/journeys/auth.sh` proves the Clerk side: every token variant against the real binary.
 - `scripts/journeys/smoke.sh` proves the wiring in one pass with real tokens for both users: the OpenAPI validator, error bodies, `X-Request-Id`, what the real binary stores, and what its log holds.
 - Each feature file names the test or journey step that proves each sub-feature.

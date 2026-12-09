@@ -22,7 +22,8 @@ docker run -d --name "$PG_CONTAINER" -p "${PG_PORT}:5432" \
   postgres:17 >/dev/null
 for _ in $(seq 1 60); do
   # pg_isready passes during the image's init restart; wait for init to finish, then query.
-  if docker logs "$PG_CONTAINER" 2>&1 | grep -q 'PostgreSQL init process complete' \
+  # Not grep -q: under pipefail, grep -q exiting early SIGPIPEs docker logs and the check fails.
+  if docker logs "$PG_CONTAINER" 2>&1 | grep 'PostgreSQL init process complete' >/dev/null \
      && docker exec "$PG_CONTAINER" psql -U vault -d vault -tAc 'select 1' >/dev/null 2>&1; then break; fi
   sleep 1
 done
