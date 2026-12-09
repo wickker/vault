@@ -1,0 +1,160 @@
+# Vault backend cleanup plan
+
+## Status: planned 2026-12-08
+
+## What changes
+
+The backend gets easier to change and faster to prove. There are no new features.
+
+- CI runs build, vet, tests, lint and a generated-code drift check on every PR. `main` requires CI to pass.
+- The version 1 migration path goes: `GET /migration/status`, its query, two verify journeys and the frontend migration screen. The 409 for version 1 writes stays (see [Decisions](#decisions)).
+- Verify reuses Clerk tokens. The business rules move into Go tests against a throwaway Postgres. The Clerk journeys shrink to auth plus one end-to-end smoke run.
+- `main.go` uses the embedded spec and exits on startup errors. Context values get typed keys. One helper replaces the opening lines of every handler. The `utils` package moves into `services`.
+
+Item search, category filter and `order_by` on `GET /items` stay, at the owner's request.
+
+## Branches and release
+
+Every PR targets `release/be-cleanup` in its repo, never `main`. Both release branches start from `main` on 2026-12-09. Nothing deploys until the release PRs merge, after every PR below is merged and verified.
+
+1. R-FE: `release/be-cleanup` into `main` in vaultfrontend. Sevalla deploys it.
+2. Check production: the live frontend unlocks to the dashboard and makes no request to `/migration/status`.
+3. R-BE: `release/be-cleanup` into `main` in vault. Railway deploys it.
+
+R-FE lands first. If the backend went first, the live frontend would call `GET /migration/status` after PR 3 removed it. Each release merge is a deploy, so each waits for the owner's go.
+
+## Landing order and dependencies
+
+| PR | Repo | Title | Waits for |
+| --- | --- | --- | --- |
+| 1 | vault | `ci: build, vet, test, lint and codegen drift on every PR` | nothing |
+| 2 | vaultfrontend | `chore(migration): remove the version 1 migration screen` | nothing |
+| 3 | vault | `chore(migration): remove GET /migration/status` | 2 merged into the frontend release branch |
+| 4 | vault | `perf(verify): reuse Clerk tokens, skip the image pull` | 3 |
+| 5 | vault | `fix(server): embed the spec and exit on startup errors` | 4 |
+| S1 | vault | `docs(verify): end-of-phase sync` (`/maintain-verification-skill`) | 1 to 5 |
+| 6 | vault | `refactor(services): typed context keys and one caller helper` | S1 |
+| 7 | vault | `test(services): business rules against a real Postgres` | 1, 6 |
+| 8 | vault | `test(verify): shrink the journeys to auth and one smoke run` | 7 |
+| S2 | vault | `docs(verify): end-of-phase sync` (`/maintain-verification-skill`) | 6 to 8 |
+| R-FE | vaultfrontend | `release: backend cleanup` | 2 |
+| R-BE | vault | `release: backend cleanup` | S2, and R-FE live |
+
+Each PR branches from its repo's `release/be-cleanup` once the PRs it waits for have merged there. PRs 1 and 2 are independent and can open together. Each later vault PR waits for the one before it, because they share `SKILL.md`, `up.sh`, `main.go` or `services/`.
+
+Phase 1 is PRs 1 to 5. Phase 2 is PRs 6 to 8. Each phase ends with a sync PR, as `CLAUDE.md` asks. A sync with no findings lands no PR.
+
+Review-gated: PR 2 changes what a user sees, so it waits for the owner's review before merge.
+
+## Owner tasks outside the PRs
+
+- [ ] After PR 1 merges, turn on branch protection for `main` and `release/be-cleanup` in `wickker/vault`, with the CI jobs `build`, `vet`, `test`, `lint` and `codegen-drift`, plus `docs-check`, as required checks. Claude can do this with `gh api` on your yes.
+- [ ] Say go for each release merge (R-FE, then R-BE), because each one deploys.
+
+## PR 1: CI on every PR
+
+Merged as [wickker/vault#34](https://github.com/wickker/vault/pull/34) on 2026-12-09. Verifier: PASS at f26307f.
+
+- [x] Depends on: nothing.
+- [x] Files: `.github/workflows/ci.yml` (new), `.golangci.yml` (new).
+- [x] Change: one workflow on `pull_request` and on push to `main`. It runs `go build ./...`, `go vet ./...`, `go test ./...` and `golangci-lint run`, with the generated files excluded. A drift job runs `make server`, `make models` and `sqlc generate`, then fails if `git status --porcelain` shows any changed or new file.
+- [x] Result: every PR shows a CI check next to `docs-check`.
+- [x] Unit: `golangci-lint run` passes locally with the new config.
+- [x] Live: the PR's own CI run is green. Two throwaway commits on the PR branch, dropped before merge, prove the jobs can fail. A changed `description` in `openapi.yaml` with no regeneration fails the drift job. A flipped assertion in `middleware/auth_test.go` fails the test job. Pass: one red run for each, then green after the drop.
+- [x] Perf: none, no runtime path. Record the job's wall time in the PR body.
+
+## PR 2: remove the frontend migration screen (vaultfrontend)
+
+- [ ] Depends on: nothing.
+- [ ] Files: `src/components/Keys/Migration/` (delete), `src/hooks/queries/useMigration.ts` (delete), `src/utils/functions/migration.ts` and its test (delete), `src/@types/migration.ts` (delete), `src/App.tsx` (drop the `MIGRATE` route), `src/components/commons/KeysRequired/index.tsx` (drop `MigrationGate`), `src/services/index.ts` (drop the status call), `src/utils/constants/queryKeys.ts`, the route constant, and the frontend verify skill's matching feature file.
+- [ ] Change: unlocking goes straight to the app. Nothing calls `GET /migration/status`.
+- [ ] Result: the owner unlocks and lands on the dashboard, the same as today for an account with only version 2 rows.
+- [ ] Unit: the frontend test suite and type check pass.
+- [ ] Live: the frontend verify skill unlocks test user A with version 2 data. Pass: the dashboard shows A's items, the network log has no request to `/migration/status`, and `/migrate` shows the app's unknown-route screen.
+- [ ] Perf: none, removal only.
+- [ ] Review: the owner reviews before merge.
+
+## PR 3: remove `GET /migration/status`
+
+- [ ] Depends on: PR 2 merged into the frontend release branch. R-FE must be live before R-BE merges.
+- [ ] Files: `openapi/openapi.yaml`, `openapi/*.gen.go` (regenerated), `db/queries/migration.sql` (delete), `db/sqlc/migration.sql.go` (regenerated away), `services/migration.go` (delete; `staleClientMessage` moves to the file that holds `VaultService`), `services/migration_test.go` (renamed to `services/stale_client_test.go`, unchanged otherwise), `.claude/skills/verify/scripts/journeys/migration.sh` and `default-category.sh` (delete), `.claude/skills/verify/features/migration.md` (delete), `features/README.md`, `SKILL.md`.
+- [ ] Change: the route, its query and its two journeys go. The 409 for version 1 writes stays.
+- [ ] Result: `GET /migration/status` returns `404 {"message":"not found"}`. Version 1 writes still return the stale-client 409.
+- [ ] Unit: `go test ./...` passes, including the version 1 block test.
+- [ ] Live: `up.sh`, then `auth.sh`, `cross-user.sh`, `client-encrypted.sh`, `verifier.sh` and `keys.sh` in that order. Pass: every journey exits 0. Then `api.sh a good GET /migration/status` prints `404 {"message":"not found"}`, and `api.sh a good POST /categories '{"name":"c","color":"#fff","enc_version":1}'` prints the stale-client 409 and writes no row.
+- [ ] Perf: none, removal only.
+
+## PR 4: faster verify
+
+- [ ] Depends on: PR 3.
+- [ ] Files: `.claude/skills/verify/scripts/token.sh`, `up.sh`, `SKILL.md`.
+- [ ] Change: `token.sh` caches each user and variant's JWT with the time it was minted, and reuses it for 50 s. `up.sh` pulls `postgres:17` only when `docker image inspect` finds no local copy.
+- [ ] Result: a full journey run takes a fraction of today's time. Every journey gives the same results.
+- [ ] Unit: none, shell only.
+- [ ] Live: run every journey in the documented order on a fresh `up.sh`, on the release branch head and then on the PR branch. Pass: every journey exits 0, and the status code on each line of `calls.log` matches between the two runs.
+- [ ] Perf: metric is the wall time of the full journey run, measured with `time` around the documented order on a fresh `up.sh`. Measure the release branch head first, 3 runs, and take the median. Fails if the branch's median is not at most half the baseline. Prototype result from 2026-12-08: one token mint took 3.3 s, 1.8 s and 1.0 s over 3 runs, and a 2026-12-04 run averaged 1.6 s per call over 111 calls. Token minting is the main cost.
+
+## PR 5: embedded spec and fatal startup errors
+
+- [ ] Depends on: PR 4.
+- [ ] Files: `main.go`, `main_test.go`, `keys_contract_test.go`, `.claude/skills/verify/scripts/up.sh`, `SKILL.md`.
+- [ ] Change: `getSwagger` loads the spec with the generated `openapi.GetSwagger()` instead of reading `openapi/openapi.yaml` from disk. `loadEnv` exits when env parsing fails. A `ListenAndServe` error other than `ErrServerClosed` exits the process. `up.sh` stops copying the spec into the run folder.
+- [ ] Result: the binary runs from any folder. A taken port stops it with an error, not a silent hang.
+- [ ] Unit: `go test ./...` passes with the embedded spec.
+- [ ] Live: `up.sh` with no spec copy, then every journey. Pass: each exits 0. Then start a second `vault-server` while the first holds port 9000. Pass: it exits non-zero within 5 s and logs the bind error.
+- [ ] Perf: none, startup only.
+
+## PR S1: end-of-phase sync
+
+- [ ] Run `/maintain-verification-skill` and land its fixes as their own PR.
+
+## PR 6: typed context keys and one caller helper
+
+- [ ] Depends on: S1.
+- [ ] Files: `middleware/auth.go`, `middleware/requestid.go`, `main.go` (`requestLogger`), `services/*.go`, `services/*_test.go`, `utils/` (delete), `CLAUDE.md` (the Layout and Rules sections name `utils/`, `getLogger` and `getUser`).
+- [ ] Change: one small package owns the context keys for user, logger and request ID, with typed keys and one accessor each. Middleware and services both use it. Each handler gets its user and user-scoped logger from one call. `services/commons.go` becomes `services/service.go`. The two `utils` helpers move to `services/` beside `items.go`. Test fakes move from `records_test.go` to `services/fakes_test.go`, with the `visit` type.
+- [ ] Result: no change a user can see. No string context keys remain.
+- [ ] Unit: `go test ./...` passes. `golangci-lint run` reports no SA1029.
+- [ ] Live: every journey exits 0, and every `server.log` line from a protected route still carries `user_id` and the request ID.
+- [ ] Perf: none, no hot path.
+- [ ] Docs check: the PR body says `Docs: none, refactor with no behaviour change` for the feature files.
+
+## PR 7: business rules as Go tests against Postgres
+
+- [ ] Depends on: PRs 1 and 6.
+- [ ] Files: `services/*_db_test.go` (new), `Makefile` (a `test-db` target), `.github/workflows/ci.yml` (a Postgres service container), `README.md`, `CLAUDE.md`.
+- [ ] Change: `TestMain` reads `TEST_DATABASE_URL`. If the variable is unset, the database tests skip. If it is set, `TestMain` applies `db/schemas/v*.sql` once, and each test gets a fresh database copied from that template. `make test-db` starts a `postgres:17` container and prints the URL. The tests call `VaultService` with the user put straight into the context. They cover what `cross-user.sh`, `client-encrypted.sh`, `keys.sh` and `verifier.sh` prove today: per-user scoping and 404s, version 2 bytes stored as sent, the version 1 409, key bundle create and replace, the verifier gate, soft deletes, and logs that never hold a sent value.
+- [ ] Result: `go test ./...` with a database proves the business rules in seconds, locally and in CI.
+- [ ] Unit: the new tests pass locally and in CI.
+- [ ] Live: two throwaway local edits, reverted before commit, prove the tests can fail. Remove the `clerk_user_id` filter from `GetItem`, and the cross-user test fails. Make the record insert store a changed value, and the stored-as-sent test fails. Record both failures in the PR body.
+- [ ] Perf: metric is the wall time of `go test ./...` against `make test-db`. Fails above 60 s.
+
+## PR 8: shrink the journeys
+
+- [ ] Depends on: PR 7.
+- [ ] Files: `.claude/skills/verify/scripts/journeys/` (delete `cross-user.sh`, `client-encrypted.sh`, `keys.sh` and `verifier.sh`; add `smoke.sh`), `SKILL.md`, `features/*.md`.
+- [ ] Change: `smoke.sh` drives one user through what the frontend does in a session, with real tokens: create a bundle, then create, read, update and delete a category, an item and a record. Each feature file points to the Go test that proves its rules, and to `smoke.sh` for the end-to-end path.
+- [ ] Result: the verify skill runs two journeys, `auth.sh` and `smoke.sh`.
+- [ ] Unit: `go test ./...` with a database passes.
+- [ ] Live: `up.sh`, `auth.sh`, `smoke.sh`. Pass: both exit 0, and `server.log` holds no value that `smoke.sh` sent.
+- [ ] Perf: metric is the wall time from `up.sh` to the end of `smoke.sh`. Compare it with PR 4's median. Fails if it is slower.
+
+## PR S2: end-of-phase sync
+
+- [ ] Run `/maintain-verification-skill` and land its fixes as their own PR.
+
+## Decisions
+
+- **Keep item search, filter and sort on the server.** The owner decided on 2026-12-08, even though the frontend filters and sorts in the browser.
+- **Remove version 1 migration, keep the version 1 write block.** On 2026-12-08 a read-only count on Neon `main` found 3 categories, 60 items and 80 records, all version 2 and all live. The 409 stays because a tab still running an old frontend would send unencrypted names and values.
+- **Go tests for the rules, Clerk only for auth.** The rules don't depend on how the token was minted. `auth.sh` keeps the `azp` checks on real tokens, and `smoke.sh` keeps one real end-to-end path.
+- **No Neon branch for tests.** Every test database is a local or CI container. `CLAUDE.md` already forbids pointing verification at Neon.
+- **`TestMain` and `make test-db`, not `testcontainers-go`.** No new dependency, and the Docker step stays visible.
+- **No `cmd/` and `internal/` layout.** Vault is one binary that nothing imports, so the move would touch every import for no gain.
+- **No parallel journeys.** After PR 8 only two journeys remain, so a configurable port and a database per journey would buy little.
+
+## What stays unproven
+
+- The Go tests put the user straight into the context, so they don't cover token parsing or the `azp` check. `auth.sh` is the only proof of those.
+- The 50 s token reuse assumes Clerk's 60 s expiry and little clock skew. A token that expires early shows up as a 401 in a journey, not as silent data.
+- How long an old frontend tab can stay open before the PWA update check replaces it. The 409 covers that window, but its length is unmeasured.
