@@ -206,9 +206,17 @@ func TestDBVerifierGatesPasswordReplacement(t *testing.T) {
 	}
 
 	update := newPasswordUpdate(verifier)
-	e.replacePassword(t, userA, update).expect(t, 200, "")
-	if got := e.keyRow(t, userA); !bytes.Equal(got.Salt, update.KdfSalt) {
+	res = e.replacePassword(t, userA, update)
+	res.expect(t, 200, "")
+	want := sent
+	want.KdfParams, want.KdfSalt, want.WrappedKeyPassword = update.KdfParams, update.KdfSalt, update.WrappedKeyPassword
+	sameBundle(t, res, want, true)
+	got := e.keyRow(t, userA)
+	if !bytes.Equal(got.Salt, update.KdfSalt) {
 		t.Error("the right verifier did not replace the password copy")
+	}
+	if !bytes.Equal(got.VerifierHash, stored.VerifierHash) {
+		t.Error("a replacement changed the stored verifier")
 	}
 }
 

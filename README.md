@@ -69,7 +69,7 @@ make test-db    # starts a postgres:17 container and runs every test, needs Dock
 ```bash
 .claude/skills/verify/scripts/up.sh
 .claude/skills/verify/scripts/journeys/auth.sh
-.claude/skills/verify/scripts/journeys/cross-user.sh
+.claude/skills/verify/scripts/journeys/smoke.sh
 .claude/skills/verify/scripts/down.sh
 ```
 

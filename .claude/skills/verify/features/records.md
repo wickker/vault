@@ -4,14 +4,14 @@ Records are the secrets. Each record is a name and a value under an item, such a
 
 ## Sub-features
 
-- `rec-create`: Add a record to an item that the user owns. The body needs `enc_version` 2. The response returns the value as sent.
-- `rec-read`: `GET /records?itemId=` returns the item and its records exactly as stored, sorted by name.
-- `rec-update`: Change the name and the value.
-- `rec-delete`: Soft-delete one record.
-- `rec-as-sent`: The database holds the name and the value byte for byte as sent. The server holds no key and cannot read them.
-- `rec-no-log`: The value never appears in `server.log`.
-- `rec-v1-write-rejected`: A create or update without `enc_version`, or with `enc_version` 1, gets `409 {"message":"This version of Vault is out of date. Reload the app."}` and writes nothing.
-- `rec-v1-read`: A record row that holds `enc_version` 1, from before the redesign, is returned as stored with `"enc_version":1`. The server does not decrypt it.
+- `rec-create`: Add a record to an item that the user owns. The body needs `enc_version` 2. The response returns the value as sent. Proof: `TestDBOtherUsersRowsAreNotFound` (another user's item gets 404), and `journeys/smoke.sh` step `create-record`.
+- `rec-read`: `GET /records?itemId=` returns the item and its records exactly as stored, sorted by name. Proof: `TestDBVersionTwoBytesAreStoredAsSent`, and `smoke.sh` step `read-records`.
+- `rec-update`: Change the name and the value. Proof: `TestDBVersionTwoBytesAreStoredAsSent`, and `smoke.sh` step `update-record` with a database check.
+- `rec-delete`: Soft-delete one record. Proof: `TestDBDeletesAreSoft`, and `smoke.sh` step `delete-record` with a `deleted_at` check.
+- `rec-as-sent`: The database holds the name and the value byte for byte as sent. The server holds no key and cannot read them. Proof: `TestDBVersionTwoBytesAreStoredAsSent`, and `smoke.sh`, which compares the stored value with the string sent after the create and after the update.
+- `rec-no-log`: The value never appears in `server.log`. Proof: `TestDBLogsCarryUserIDAndNeverTheSentValues`, and the last section of `smoke.sh`, which searches the real log for every string it sent.
+- `rec-v1-write-rejected`: A create or update without `enc_version`, or with `enc_version` 1, gets `409 {"message":"This version of Vault is out of date. Reload the app."}` and writes nothing. Proof: `TestDBVersionOneWritesGet409AndChangeNothing`, and `smoke.sh` step `version-1-write`, one live `POST /categories`.
+- `rec-v1-read`: A record row that holds `enc_version` 1, from before the redesign, is returned as stored with `"enc_version":1`. The server does not decrypt it. Proof: `TestDBVersionOneRowsReadAsStored`, and `smoke.sh` step `read-mixed`, which seeds a version 1 item and record with `psql`.
 
 ## How to get to it (user POV)
 
@@ -34,15 +34,15 @@ Steps:
 - **Version 1 write.** Run the create above without `enc_version`, then with `"enc_version":1`. Both get the 409 above, for a user with a key bundle and for one without. The row count does not change.
 - **Check the log.** Run `grep -c -e hunter2-verify -e new-verify <evidence>/server.log`. The output is `0`.
 
-For random base64 names and values, and for a version 1 row that a SQL seed inserted, run `scripts/journeys/client-encrypted.sh`. It passes when each row, read as hex, equals the hex of the sent string, the reads return the same strings, a seeded version 1 item reads back with a version 1 and a version 2 record, a version 1 `POST /categories` gets 409, and `server.log` holds none of the values.
+For random base64 names and values, and for a version 1 row that a SQL seed inserted, run `scripts/journeys/smoke.sh`. It passes when the stored values equal the strings sent, the reads return the same strings, a seeded version 1 item reads back with a version 1 and a version 2 record, a version 1 `POST /categories` gets 409, and `server.log` holds none of the strings.
 
 ## Gotchas
 
 - Use a value that ends in `-verify`. A common word could match other text in the log or the database.
-- Handlers log fields such as `user_id`, `item_id` and `record_id`, never a request or a value. `services/records_test.go` checks that the failure paths log `user_id` and not the value. A clean log after a successful call proves little, so the live check is `grep -c` on `server.log` plus `user_id` on its lines.
+- Handlers log fields such as `user_id`, `item_id` and `record_id`, never a request or a value. `TestDBLogsCarryUserIDAndNeverTheSentValues` checks that the failure paths log `user_id` and not a value. A clean log after a successful call proves little, so the live check is `grep -c` on `server.log` plus `user_id` on its lines.
 - The server holds no encryption key. It cannot read a value, so a stored value is never checked or decoded on read.
 - Each row has its own `enc_version`. A version 2 record can sit under a version 1 item, and `GET /records` returns the item's `enc_version` beside its name.
 - Records sort by `name` in SQL. Version 2 names sort by ciphertext, so the frontend sorts them.
 - A 500 body is `{"message":"internal error (request ID <id>)"}`. It never holds SQL, decryption or other library error text. The same ID is in the `X-Request-Id` header and the server log.
-- A write without `enc_version` counts as version 1 and gets `409`, for every user. The 409 comes before the item or record lookup, so a version 1 write to a missing item or to another user's item gets 409, not 404. `services/encversion_db_test.go` proves it, against a real Postgres, for create and update on categories, items and records, and that no row changes. `journeys/client-encrypted.sh` drives one live case, a `POST /categories`.
+- A write without `enc_version` counts as version 1 and gets `409`, for every user. The 409 comes before the item or record lookup, so a version 1 write to a missing item or to another user's item gets 409, not 404. `services/encversion_db_test.go` proves it, against a real Postgres, for create and update on categories, items and records, and that no row changes. `journeys/smoke.sh` drives one live case, a `POST /categories`.
 - `name` and `value` need at least 1 character. An empty string gets 400 from the OpenAPI validator, and the spec sets no maximum.
