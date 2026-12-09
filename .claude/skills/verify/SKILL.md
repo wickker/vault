@@ -9,7 +9,7 @@ Vault is an HTTP API. The frontend in `../vaultfrontend` calls it with axios at 
 
 The scripts protect production in three ways:
 
-- The API runs from `.verify/state/run/`, which has no `.env`. The Neon `DATABASE_URL` never reaches the process.
+- The API runs from `.verify/state/run/`, which has no `.env` and no `openapi/` folder, because the binary embeds its spec. The Neon `DATABASE_URL` never reaches the process.
 - The scripts read only `CLERK_SECRET_KEY` from `.env`. They stop if the key does not start with `sk_test_`, which marks a Clerk dev instance. Never print the key.
 - The API gets no `ENCRYPTION_KEY`. The server holds no key that can read user data.
 
