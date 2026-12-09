@@ -40,8 +40,19 @@ func TestDBDeletesAreSoft(t *testing.T) {
 	item := e.mustItem(t, userA, "item", cat)
 	record := e.mustRecord(t, userA, item, "name", "value")
 
+	liveItem := e.mustItem(t, userA, "live-item", cat)
+	keptRecord := e.mustRecord(t, userA, liveItem, "kept", "1")
+	deletedRecord := e.mustRecord(t, userA, liveItem, "deleted", "2")
+
 	e.deleteRecord(t, userA, record).expect(t, 204, "")
+	e.deleteRecord(t, userA, deletedRecord).expect(t, 204, "")
 	e.deleteItem(t, userA, item).expect(t, 204, "")
+
+	var live openapi.GetRecordsByItem200JSONResponse
+	e.getRecords(t, userA, liveItem).decode(t, &live)
+	if len(live.Records) != 1 || live.Records[0].Id != keptRecord {
+		t.Errorf("live item's records after one delete = %+v, want only the kept one", live.Records)
+	}
 	e.deleteCategory(t, userA, emptyCat).expect(t, 204, "")
 
 	for _, row := range []struct {
@@ -55,8 +66,8 @@ func TestDBDeletesAreSoft(t *testing.T) {
 
 	var items []openapi.Item
 	e.getItems(t, userA, openapi.GetItemsParams{}).decode(t, &items)
-	if len(items) != 0 {
-		t.Errorf("items after delete = %+v, want none", items)
+	if len(items) != 1 || items[0].Id != liveItem {
+		t.Errorf("items after delete = %+v, want only the live one", items)
 	}
 	var cats []openapi.Category
 	e.getCategories(t, userA).decode(t, &cats)

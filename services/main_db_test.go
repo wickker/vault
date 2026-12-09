@@ -41,13 +41,24 @@ func runWithDatabase(m *testing.M) int {
 		return m.Run()
 	}
 	ctx := context.Background()
-	u, err := url.Parse(adminURL)
-	if err != nil {
+	if _, err := url.Parse(adminURL); err != nil {
 		return fail("TEST_DATABASE_URL is not a URL: %v", err)
 	}
 	// The tests create and drop databases. Never let them near a hosted one.
-	if h := u.Hostname(); h != "localhost" && h != "127.0.0.1" && h != "::1" {
-		return fail("TEST_DATABASE_URL points at %q. The database tests only run against a local server.", h)
+	// Check the hosts pgx will dial, fallbacks included, not the URL's own host,
+	// because pgx also reads a host query parameter.
+	cfg, err := pgxpool.ParseConfig(adminURL)
+	if err != nil {
+		return fail("TEST_DATABASE_URL: %v", err)
+	}
+	hosts := []string{cfg.ConnConfig.Host}
+	for _, f := range cfg.ConnConfig.Fallbacks {
+		hosts = append(hosts, f.Host)
+	}
+	for _, h := range hosts {
+		if h != "localhost" && h != "127.0.0.1" && h != "::1" {
+			return fail("TEST_DATABASE_URL points at %q. The database tests only run against a local server.", h)
+		}
 	}
 	adminPool, err = pgxpool.New(ctx, adminURL)
 	if err != nil {
