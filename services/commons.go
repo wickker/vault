@@ -17,6 +17,8 @@ type VaultService struct {
 	dbPool  *pgxpool.Pool
 }
 
+const staleClientMessage = "This version of Vault is out of date. Reload the app."
+
 var _ openapi.StrictServerInterface = (*VaultService)(nil)
 
 func NewVaultService(queries *sqlc.Queries, dbPool *pgxpool.Pool) *VaultService {

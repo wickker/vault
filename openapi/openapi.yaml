@@ -584,29 +584,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
-  /migration/status:
-    get:
-      operationId: GetMigrationStatus
-      responses:
-        200:
-          description: How many of the caller's live rows are still version 1
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MigrationStatus"
-        4XX:
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        5XX:
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
 components:
   schemas:
     Error:
@@ -685,30 +662,6 @@ components:
       format: int32
       enum: [1, 2]
       x-enum-varnames: [EncVersionServer, EncVersionClient]
-
-    MigrationStatus:
-      description: >-
-        The caller's live version 1 rows, which the browser still has to
-        re-encrypt as version 2. Soft-deleted rows do not count.
-      type: object
-      required:
-        - categories
-        - items
-        - records
-        - total
-      properties:
-        categories:
-          type: integer
-          format: int32
-        items:
-          type: integer
-          format: int32
-        records:
-          type: integer
-          format: int32
-        total:
-          type: integer
-          format: int32
 
     KeyBundle:
       type: object
