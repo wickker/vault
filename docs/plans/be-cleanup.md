@@ -65,24 +65,28 @@ Merged as [wickker/vault#34](https://github.com/wickker/vault/pull/34) on 2026-1
 
 ## PR 2: remove the frontend migration screen (vaultfrontend)
 
-- [ ] Depends on: nothing.
-- [ ] Files: `src/components/Keys/Migration/` (delete), `src/hooks/queries/useMigration.ts` (delete), `src/utils/functions/migration.ts` and its test (delete), `src/@types/migration.ts` (delete), `src/App.tsx` (drop the `MIGRATE` route), `src/components/commons/KeysRequired/index.tsx` (drop `MigrationGate`), `src/services/index.ts` (drop the status call), `src/utils/constants/queryKeys.ts`, the route constant, and the frontend verify skill's matching feature file.
-- [ ] Change: unlocking goes straight to the app. Nothing calls `GET /migration/status`.
-- [ ] Result: the owner unlocks and lands on the dashboard, the same as today for an account with only version 2 rows.
-- [ ] Unit: the frontend test suite and type check pass.
-- [ ] Live: the frontend verify skill unlocks test user A with version 2 data. Pass: the dashboard shows A's items, the network log has no request to `/migration/status`, and `/migrate` shows the app's unknown-route screen.
-- [ ] Perf: none, removal only.
-- [ ] Review: the owner reviews before merge.
+Merged as [wickker/vaultfrontend#37](https://github.com/wickker/vaultfrontend/pull/37) on 2026-12-09, after the owner asked for review and merge. Verifier: PASS+NOTES at 851a43d; a later docs-only commit fixed its note.
+
+- [x] Depends on: nothing.
+- [x] Files: `src/components/Keys/Migration/` (delete), `src/hooks/queries/useMigration.ts` (delete), `src/utils/functions/migration.ts` and its test (delete), `src/@types/migration.ts` (delete), `src/App.tsx` (drop the `MIGRATE` route), `src/components/commons/KeysRequired/index.tsx` (drop `MigrationGate`), `src/services/index.ts` (drop the status call), `src/utils/constants/queryKeys.ts`, the route constant, and the frontend verify skill's matching feature file.
+- [x] Change: unlocking goes straight to the app. Nothing calls `GET /migration/status`.
+- [x] Result: the owner unlocks and lands on the dashboard, the same as today for an account with only version 2 rows.
+- [x] Unit: the frontend test suite and type check pass.
+- [x] Live: the frontend verify skill unlocks test user A with version 2 data. Pass: the dashboard shows A's items, the network log has no request to `/migration/status`, and `/migrate` shows the app's unknown-route screen.
+- [x] Perf: none, removal only.
+- [x] Review: the owner reviews before merge.
 
 ## PR 3: remove `GET /migration/status`
 
-- [ ] Depends on: PR 2 merged into the frontend release branch. R-FE must be live before R-BE merges.
-- [ ] Files: `openapi/openapi.yaml`, `openapi/*.gen.go` (regenerated), `db/queries/migration.sql` (delete), `db/sqlc/migration.sql.go` (regenerated away), `services/migration.go` (delete; `staleClientMessage` moves to the file that holds `VaultService`), `services/migration_test.go` (renamed to `services/stale_client_test.go`, unchanged otherwise), `.claude/skills/verify/scripts/journeys/migration.sh` and `default-category.sh` (delete), `.claude/skills/verify/features/migration.md` (delete), `features/README.md`, `SKILL.md`.
-- [ ] Change: the route, its query and its two journeys go. The 409 for version 1 writes stays.
-- [ ] Result: `GET /migration/status` returns `404 {"message":"not found"}`. Version 1 writes still return the stale-client 409.
-- [ ] Unit: `go test ./...` passes, including the version 1 block test.
-- [ ] Live: `up.sh`, then `auth.sh`, `cross-user.sh`, `client-encrypted.sh`, `verifier.sh` and `keys.sh` in that order. Pass: every journey exits 0. Then `api.sh a good GET /migration/status` prints `404 {"message":"not found"}`, and `api.sh a good POST /categories '{"name":"c","color":"#fff","enc_version":1}'` prints the stale-client 409 and writes no row.
-- [ ] Perf: none, removal only.
+Merged as [wickker/vault#35](https://github.com/wickker/vault/pull/35) on 2026-12-09. Verifier: PASS at 105d26d.
+
+- [x] Depends on: PR 2 merged into the frontend release branch. R-FE must be live before R-BE merges.
+- [x] Files: `openapi/openapi.yaml`, `openapi/*.gen.go` (regenerated), `db/queries/migration.sql` (delete), `db/sqlc/migration.sql.go` (regenerated away), `services/migration.go` (delete; `staleClientMessage` moves to the file that holds `VaultService`), `services/migration_test.go` (renamed to `services/stale_client_test.go`, unchanged otherwise), `.claude/skills/verify/scripts/journeys/migration.sh` and `default-category.sh` (delete), `.claude/skills/verify/features/migration.md` (delete), `features/README.md`, `SKILL.md`.
+- [x] Change: the route, its query and its two journeys go. The 409 for version 1 writes stays.
+- [x] Result: `GET /migration/status` returns `404 {"message":"not found"}`. Version 1 writes still return the stale-client 409.
+- [x] Unit: `go test ./...` passes, including the version 1 block test.
+- [x] Live: `up.sh`, then `auth.sh`, `cross-user.sh`, `client-encrypted.sh`, `verifier.sh` and `keys.sh` in that order. Pass: every journey exits 0. Then `api.sh a good GET /migration/status` prints `404 {"message":"not found"}`, and `api.sh a good POST /categories '{"name":"c","color":"#fff","enc_version":1}'` prints the stale-client 409 and writes no row.
+- [x] Perf: none, removal only.
 
 ## PR 4: faster verify
 
