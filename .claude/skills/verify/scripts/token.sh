@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Print a fresh Clerk session JWT for a test user, the way the frontend would get one.
+# Print a Clerk session JWT for a test user, the way the frontend would get one.
 #
 #   token.sh ensure-users              create/lookup the two test users, print their ids
-#   token.sh <a|b> <variant>           print a JWT (valid ~60s; mint a new one per request)
+#   token.sh <a|b> <variant>           print a JWT; a minted one is cached under .verify/state/clerk/
+#                                      and reused for 50s (Clerk session JWTs last 60s)
 #
 # variants:
 #   good     azp = http://localhost:5173 (the allowed FRONTEND_ORIGINS)   via Frontend API ticket sign-in
@@ -82,13 +83,31 @@ bapi_token() {
   bapi POST "/sessions/$sid/tokens" '{}' | jq -r .jwt
 }
 
+JWT_TTL=50
+
+# Reuse a user+variant's JWT for JWT_TTL seconds; mint a new one after that.
+cached_token() {
+  local u="$1" v="$2" cache="$STATE/clerk/jwt-$1-$2" minted jwt now
+  now="$(date +%s)"
+  if [[ -s "$cache" ]]; then
+    read -r minted jwt < "$cache"
+    if [[ -n "$jwt" ]] && (( now - minted < JWT_TTL )); then echo "$jwt"; return; fi
+  fi
+  case "$v" in
+    missing) jwt="$(bapi_token "$u")" ;;
+    *) jwt="$(fapi_token "$u" "$v")" ;;
+  esac
+  [[ -n "$jwt" && "$jwt" != null ]] || exit 1
+  echo "$now $jwt" > "$cache.tmp" && mv "$cache.tmp" "$cache"
+  echo "$jwt"
+}
+
 case "${1:-}" in
   ensure-users) echo "a=$(user_id a) b=$(user_id b)" ;;
   a|b)
     case "${2:-good}" in
-      missing) bapi_token "$1" ;;
-      good|wrong|prefix) fapi_token "$1" "${2:-good}" ;;
+      good|wrong|prefix|missing) cached_token "$1" "${2:-good}" ;;
       *) echo "variant must be good|wrong|prefix|missing" >&2; exit 1 ;;
     esac ;;
-  *) sed -n '2,11p' "$0"; exit 1 ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac

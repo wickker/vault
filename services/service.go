@@ -3,19 +3,20 @@ package services
 import (
 	"context"
 	"errors"
-	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"vault/db/sqlc"
 	"vault/openapi"
+	"vault/reqctx"
 )
 
 type VaultService struct {
 	queries *sqlc.Queries
 	dbPool  *pgxpool.Pool
 }
+
+const staleClientMessage = "This version of Vault is out of date. Reload the app."
 
 var _ openapi.StrictServerInterface = (*VaultService)(nil)
 
@@ -26,24 +27,17 @@ func NewVaultService(queries *sqlc.Queries, dbPool *pgxpool.Pool) *VaultService 
 	}
 }
 
-func (v *VaultService) getLogger(c context.Context) zerolog.Logger {
-	logger, ok := c.Value("logger").(zerolog.Logger)
+// caller returns the signed-in user's ID and a logger that carries it. The
+// error means there is no user ID, and the handler answers 401.
+func (v *VaultService) caller(ctx context.Context) (string, zerolog.Logger, error) {
+	logger := reqctx.Logger(ctx)
+	userID, ok := reqctx.UserID(ctx)
 	if !ok {
-		log.Warn().Msg("Unable to get logger from Gin context, defaulting to global logger.")
-		return log.Logger
+		err := errors.New("no user ID in the request context")
+		logger.Err(err).Msg("Unable to read the user ID from context.")
+		return "", logger, err
 	}
-	return logger
-}
-
-func (v *VaultService) getUser(c context.Context) (*clerk.User, error) {
-	logger := v.getLogger(c)
-	user, ok := c.Value("user").(*clerk.User)
-	if !ok {
-		err := errors.New("failed to parse clerk user from context")
-		logger.Err(err).Msg("Unable to parse clerk user from context.")
-		return nil, err
-	}
-	return user, nil
+	return userID, logger.With().Str("user_id", userID).Logger(), nil
 }
 
 func encVersion(sent *openapi.EncVersion) openapi.EncVersion {

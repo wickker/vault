@@ -8,16 +8,14 @@ import (
 
 // (GET /records)
 func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.GetRecordsByItemRequestObject) (openapi.GetRecordsByItemResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.GetRecordsByItem4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	item, err := v.queries.GetItem(ctx, sqlc.GetItemParams{
 		ID:          request.Params.ItemId,
-		ClerkUserID: user.ID,
+		ClerkUserID: userID,
 	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.Params.ItemId).Msg("Unable to get item.")
@@ -29,7 +27,7 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 
 	recordsByItem, err := v.queries.ListRecordsByItemId(ctx, sqlc.ListRecordsByItemIdParams{
 		ItemID:      request.Params.ItemId,
-		ClerkUserID: user.ID,
+		ClerkUserID: userID,
 	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.Params.ItemId).Msg("Unable to list records by item.")
@@ -55,12 +53,10 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 
 // (POST /records)
 func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateRecordRequestObject) (openapi.CreateRecordResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.CreateRecord4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
 	if version != openapi.EncVersionClient {
@@ -69,7 +65,7 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 
 	item, err := v.queries.GetItem(ctx, sqlc.GetItemParams{
 		ID:          request.Body.ItemId,
-		ClerkUserID: user.ID,
+		ClerkUserID: userID,
 	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.Body.ItemId).Msg("Unable to get item.")
@@ -95,16 +91,14 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 
 // (DELETE /records/{recordId})
 func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteRecordRequestObject) (openapi.DeleteRecordResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.DeleteRecord4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	_, err = v.queries.DeleteRecord(ctx, sqlc.DeleteRecordParams{
 		ID:          request.RecordId,
-		ClerkUserID: user.ID,
+		ClerkUserID: userID,
 	})
 	if err != nil {
 		logger.Err(err).Int32("record_id", request.RecordId).Msg("Unable to delete record.")
@@ -119,12 +113,10 @@ func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteR
 
 // (PUT /records/{recordId})
 func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateRecordRequestObject) (openapi.UpdateRecordResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.UpdateRecord4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
 	if version != openapi.EncVersionClient {
@@ -135,7 +127,7 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 		Name:        request.Body.Name,
 		Value:       request.Body.Value,
 		ID:          request.RecordId,
-		ClerkUserID: user.ID,
+		ClerkUserID: userID,
 		EncVersion:  int16(version),
 	})
 	if err != nil {

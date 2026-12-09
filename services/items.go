@@ -5,28 +5,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"vault/db/sqlc"
 	"vault/openapi"
-	"vault/utils"
 )
 
 // (GET /items)
 func (v *VaultService) GetItems(ctx context.Context, request openapi.GetItemsRequestObject) (openapi.GetItemsResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.GetItems4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
-	searchPhrase := utils.String{
-		Pointer: request.Params.SearchPhrase,
-		Like:    true,
-	}
-	categoryID := utils.Number{Pointer: request.Params.CategoryId}
 	items, err := v.queries.ListItemsByUser(ctx, sqlc.ListItemsByUserParams{
-		ClerkUserID: user.ID,
-		Name:        searchPhrase.ToPgText(),
+		ClerkUserID: userID,
+		Name:        pgLikeText(request.Params.SearchPhrase),
 		OrderBy:     string(request.Params.OrderBy),
-		CategoryID:  categoryID.ToPgInt4(),
+		CategoryID:  pgInt4(request.Params.CategoryId),
 	})
 	if err != nil {
 		logger.Err(err).Msg("Unable to list items.")
@@ -49,12 +41,10 @@ func (v *VaultService) GetItems(ctx context.Context, request openapi.GetItemsReq
 
 // (POST /items)
 func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateItemRequestObject) (openapi.CreateItemResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.CreateItem4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
 	if version != openapi.EncVersionClient {
@@ -63,7 +53,7 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 
 	item, err := v.queries.CreateItem(ctx, sqlc.CreateItemParams{
 		Name:        request.Body.Name,
-		ClerkUserID: user.ID,
+		ClerkUserID: userID,
 		CategoryID:  request.Body.CategoryId,
 		EncVersion:  int16(version),
 	})
@@ -86,12 +76,10 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 
 // (DELETE /items/{itemId})
 func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteItemRequestObject) (openapi.DeleteItemResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.DeleteItem4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	tx, err := v.dbPool.Begin(ctx)
 	if err != nil {
@@ -105,7 +93,7 @@ func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteIte
 
 	_, err = qtx.DeleteItem(ctx, sqlc.DeleteItemParams{
 		ID:          request.ItemId,
-		ClerkUserID: user.ID,
+		ClerkUserID: userID,
 	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to delete item.")
@@ -117,7 +105,7 @@ func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteIte
 
 	if _, err := qtx.DeleteRecords(ctx, sqlc.DeleteRecordsParams{
 		ItemID:      request.ItemId,
-		ClerkUserID: user.ID,
+		ClerkUserID: userID,
 	}); err != nil {
 		logger.Err(err).Int32("item_id", request.ItemId).Msg("Unable to delete records.")
 		return openapi.DeleteItem5XXJSONResponse(serverError(ctx)), nil
@@ -133,12 +121,10 @@ func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteIte
 
 // (PUT /items/{itemId})
 func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateItemRequestObject) (openapi.UpdateItemResponseObject, error) {
-	logger := v.getLogger(ctx)
-	user, err := v.getUser(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.UpdateItem4XXJSONResponse(unauthorized()), nil
 	}
-	logger = logger.With().Str("user_id", user.ID).Logger()
 
 	version := encVersion(request.Body.EncVersion)
 	if version != openapi.EncVersionClient {
@@ -148,7 +134,7 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 	item, err := v.queries.UpdateItem(ctx, sqlc.UpdateItemParams{
 		ID:          request.ItemId,
 		Name:        request.Body.Name,
-		ClerkUserID: user.ID,
+		ClerkUserID: userID,
 		CategoryID: pgtype.Int4{
 			Int32: request.Body.CategoryId,
 			Valid: true,

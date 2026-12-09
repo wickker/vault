@@ -6,73 +6,13 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/clerk/clerk-sdk-go/v2"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rs/zerolog"
 	"vault/db/sqlc"
 	"vault/openapi"
+	"vault/reqctx"
 )
 
 const leakValue = "leak-check"
-
-type fakeDB struct {
-	userID    string
-	okQueries int
-	failErr   error
-	calls     int
-}
-
-func (f *fakeDB) Exec(context.Context, string, ...interface{}) (pgconn.CommandTag, error) {
-	return pgconn.CommandTag{}, errors.New("unexpected exec")
-}
-
-func (f *fakeDB) Query(context.Context, string, ...interface{}) (pgx.Rows, error) {
-	return emptyRows{}, nil
-}
-
-func (f *fakeDB) QueryRow(_ context.Context, _ string, _ ...interface{}) pgx.Row {
-	f.calls++
-	if f.calls <= f.okQueries {
-		return fakeRow{userID: f.userID}
-	}
-	if f.failErr != nil {
-		return fakeRow{err: f.failErr}
-	}
-	return fakeRow{err: errors.New("db failed")}
-}
-
-type emptyRows struct{}
-
-func (emptyRows) Close()                                       {}
-func (emptyRows) Err() error                                   { return nil }
-func (emptyRows) CommandTag() pgconn.CommandTag                { return pgconn.CommandTag{} }
-func (emptyRows) FieldDescriptions() []pgconn.FieldDescription { return nil }
-func (emptyRows) Next() bool                                   { return false }
-func (emptyRows) Scan(...any) error                            { return nil }
-func (emptyRows) Values() ([]any, error)                       { return nil, nil }
-func (emptyRows) RawValues() [][]byte                          { return nil }
-func (emptyRows) Conn() *pgx.Conn                              { return nil }
-
-type fakeRow struct {
-	userID string
-	err    error
-}
-
-func (r fakeRow) Scan(dest ...any) error {
-	if r.err != nil {
-		return r.err
-	}
-	for _, d := range dest {
-		switch p := d.(type) {
-		case *int32:
-			*p = 1
-		case *string:
-			*p = r.userID
-		}
-	}
-	return nil
-}
 
 func TestRecordWritesLogUserIDAndNeverTheValue(t *testing.T) {
 	const userID = "user_leakcheck"
@@ -87,8 +27,8 @@ func TestRecordWritesLogUserIDAndNeverTheValue(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var out bytes.Buffer
-			ctx := context.WithValue(context.Background(), "logger", zerolog.New(&out))
-			ctx = context.WithValue(ctx, "user", &clerk.User{ID: userID})
+			ctx := reqctx.WithLogger(context.Background(), zerolog.New(&out))
+			ctx = reqctx.WithUserID(ctx, userID)
 			svc := NewVaultService(sqlc.New(&fakeDB{userID: userID, okQueries: tt.okQueries}), nil)
 
 			if err := tt.call(svc, ctx); err != nil {
@@ -105,8 +45,6 @@ func TestRecordWritesLogUserIDAndNeverTheValue(t *testing.T) {
 		})
 	}
 }
-
-var v2 = openapi.EncVersionClient
 
 func createRecord(svc *VaultService, ctx context.Context) error {
 	resp, err := svc.CreateRecord(ctx, openapi.CreateRecordRequestObject{

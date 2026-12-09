@@ -4,7 +4,6 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"net/http"
-	"strings"
 	"time"
 	"vault/config"
 )
@@ -38,10 +37,10 @@ func Cors(envCfg config.EnvConfig) gin.HandlerFunc {
 		MaxAge: 12 * time.Hour,
 	}
 
+	// Outside dev, allow the same origin set Auth checks azp against.
+	corsCfg.AllowOriginFunc = parseOrigins(envCfg.FrontendOrigins).allows
 	if envCfg.IsDev() {
-		corsCfg.AllowOriginFunc = func(origin string) bool { return true }
-	} else {
-		corsCfg.AllowOrigins = strings.Split(envCfg.FrontendOrigins, ",")
+		corsCfg.AllowOriginFunc = func(string) bool { return true }
 	}
 
 	return cors.New(corsCfg)

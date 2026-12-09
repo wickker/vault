@@ -12,11 +12,11 @@ The Go REST API behind Vault, a personal password and secrets manager.
 ## Layout
 
 - `openapi/openapi.yaml`: the API contract. `main.go` prefixes every path with `/protected` at runtime, so the spec leaves the prefix out.
-- `services/`: one file per resource, such as `categories.go`, `items.go` and `records.go`. `VaultService` implements `openapi.StrictServerInterface`.
+- `services/`: one file per resource, such as `categories.go`, `items.go` and `records.go`. `VaultService` and its `caller` helper are in `service.go`, and the pgtype helpers are in `pgtypes.go`. `VaultService` implements `openapi.StrictServerInterface`.
 - `db/schemas/`: migrations `vN.sql`, applied in order by hand with `psql`. Add a new `vN.sql` and don't edit old ones.
 - `db/queries/`: sqlc query files. `db/sqlc/` is generated.
 - `middleware/`: CORS, request ID and Clerk auth.
-- `utils/`: pgtype helpers.
+- `reqctx/`: the only owner of the context keys for the user, the request ID and the request logger. Middleware writes through it and services read through it. Never use a string context key.
 
 ## Generated code
 
@@ -32,16 +32,27 @@ Then run `go build ./...` to check the services still satisfy the interface.
 - Scope every query to the Clerk user. Filter by `clerk_user_id`.
 - Deletes are soft. Set `deleted_at = NOW()` and filter `deleted_at IS NULL` on reads.
 - The browser encrypts every name and record value (`enc_version` 2). The server stores and returns them as sent and holds no key. A write with `enc_version` 1, or none, gets 409 for every user. Never log a value.
-- Handlers return typed 4XX/5XX response objects with `openapi.Error` and a nil Go error. Log with `v.getLogger(ctx)` and pass context as fields, such as `user_id`, `item_id` and `record_id`. Never log a value, ciphertext or a whole request.
-- Get the user with `v.getUser(ctx)`. A failure means 401.
+- Handlers return typed 4XX/5XX response objects with `openapi.Error` and a nil Go error. Log with the logger from `v.caller(ctx)` and pass context as fields, such as `user_id`, `item_id` and `record_id`. Never log a value, ciphertext or a whole request.
+- Start each handler with `userID, logger, err := v.caller(ctx)`. `userID` is the Clerk user ID from the verified token, and the logger already carries it as `user_id`. A failure means 401.
+- Gin passes its own `*gin.Context` as the handler's context. It reads the request context only because `setupGin` sets `ContextWithFallback`, so keep that.
 
 ## Env
 
-`.env` is gitignored. It holds `ENV`, `CLERK_SECRET_KEY`, `DATABASE_URL` and `FRONTEND_ORIGINS`. Never print or commit their values. `FRONTEND_ORIGINS` is a comma-separated list. Auth accepts a JWT only when its `azp` claim equals one entry exactly.
+`.env` is gitignored. It holds `ENV`, `CLERK_SECRET_KEY`, `DATABASE_URL` and `FRONTEND_ORIGINS`. Never print or commit their values. `FRONTEND_ORIGINS` is a comma-separated list. Auth accepts a JWT only when its `azp` claim equals one entry exactly, and outside dev CORS allows the same entries.
 
 ## Run
 
 `go run main.go`
+
+## Test
+
+`go test ./...` runs the unit tests. The business rules have Go tests in `services/*_db_test.go` that need a real Postgres. They skip when `TEST_DATABASE_URL` is unset.
+
+- `make test-db` starts a throwaway `postgres:17` container, runs `go test ./...` against it and stops the container. It needs Docker.
+- To use your own server, set `TEST_DATABASE_URL` to a local Postgres URL, such as `postgres://postgres:pw@localhost:5432/postgres?sslmode=disable`. `TestMain` refuses any host but `localhost`, `127.0.0.1` or `::1`. Never point it at Neon or at `.env`'s `DATABASE_URL`.
+- `TestMain` applies `db/schemas/v*.sql` to a template database. Each test copies it into its own database and drops it, so tests share no rows. A new `vN.sql` needs no test change.
+- Name a new database test `TestDB...` in a `*_db_test.go` file and call `newEnv(t)`. CI sets `TEST_DATABASE_URL` and fails if any test skips.
+- Call `VaultService` with `e.ctx(user)`. Assert the status and body a client sees, and the rows left behind. Never assert SQL text.
 
 ## Verify
 
