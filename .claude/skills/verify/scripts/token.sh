@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print a fresh Clerk session JWT for a test user, the way the frontend would get one.
+# Print a Clerk session JWT for a test user, the way the frontend would get one.
 #
 #   token.sh ensure-users              create/lookup the two test users, print their ids
 #   token.sh <a|b> <variant>           print a JWT; a minted one is cached under .verify/state/clerk/
@@ -109,5 +109,5 @@ case "${1:-}" in
       good|wrong|prefix|missing) cached_token "$1" "${2:-good}" ;;
       *) echo "variant must be good|wrong|prefix|missing" >&2; exit 1 ;;
     esac ;;
-  *) sed -n '2,11p' "$0"; exit 1 ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac
