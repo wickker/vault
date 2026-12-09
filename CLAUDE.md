@@ -44,6 +44,16 @@ Then run `go build ./...` to check the services still satisfy the interface.
 
 `go run main.go`
 
+## Test
+
+`go test ./...` runs the unit tests. The business rules have Go tests in `services/*_db_test.go` that need a real Postgres. They skip when `TEST_DATABASE_URL` is unset.
+
+- `make test-db` starts a throwaway `postgres:17` container, runs `go test ./...` against it and stops the container. It needs Docker.
+- To use your own server, set `TEST_DATABASE_URL` to a local Postgres URL, such as `postgres://postgres:pw@localhost:5432/postgres?sslmode=disable`. `TestMain` refuses any host but `localhost`, `127.0.0.1` or `::1`. Never point it at Neon or at `.env`'s `DATABASE_URL`.
+- `TestMain` applies `db/schemas/v*.sql` to a template database. Each test copies it into its own database and drops it, so tests share no rows. A new `vN.sql` needs no test change.
+- Name a new database test `TestDB...` in a `*_db_test.go` file and call `newEnv(t)`. CI sets `TEST_DATABASE_URL` and fails if any test skips.
+- Call `VaultService` with `e.ctx(user)`. Assert the status and body a client sees, and the rows left behind. Never assert SQL text.
+
 ## Verify
 
 Prove each backend change with the `verify` skill in `.claude/skills/verify/SKILL.md` before you call it done. The skill runs the API against a Postgres container that it creates and deletes. It uses real Clerk dev-instance tokens for two test users. Never point verification at the Neon database. Evidence goes to `.verify/evidence/`, which is gitignored.
