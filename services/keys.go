@@ -11,12 +11,12 @@ import (
 
 // (GET /keys)
 func (v *VaultService) GetKeys(ctx context.Context, _ openapi.GetKeysRequestObject) (openapi.GetKeysResponseObject, error) {
-	user, logger, err := v.caller(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.GetKeys4XXJSONResponse(unauthorized()), nil
 	}
 
-	row, err := v.queries.GetUserKeys(ctx, user.ID)
+	row, err := v.queries.GetUserKeys(ctx, userID)
 	if err != nil {
 		if isNotFound(err) {
 			return openapi.GetKeys4XXJSONResponse(notFound()), nil
@@ -35,7 +35,7 @@ func (v *VaultService) GetKeys(ctx context.Context, _ openapi.GetKeysRequestObje
 
 // (POST /keys)
 func (v *VaultService) CreateKeys(ctx context.Context, request openapi.CreateKeysRequestObject) (openapi.CreateKeysResponseObject, error) {
-	user, logger, err := v.caller(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.CreateKeys4XXJSONResponse(unauthorized()), nil
 	}
@@ -43,7 +43,7 @@ func (v *VaultService) CreateKeys(ctx context.Context, request openapi.CreateKey
 	kdfParams, _ := json.Marshal(request.Body.KdfParams)
 
 	row, err := v.queries.CreateUserKeys(ctx, sqlc.CreateUserKeysParams{
-		ClerkUserID:        user.ID,
+		ClerkUserID:        userID,
 		Version:            int16(request.Body.Version),
 		KdfParams:          kdfParams,
 		KdfSalt:            request.Body.KdfSalt,
@@ -70,7 +70,7 @@ func (v *VaultService) CreateKeys(ctx context.Context, request openapi.CreateKey
 
 // (PUT /keys/password)
 func (v *VaultService) UpdatePasswordKey(ctx context.Context, request openapi.UpdatePasswordKeyRequestObject) (openapi.UpdatePasswordKeyResponseObject, error) {
-	user, logger, err := v.caller(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.UpdatePasswordKey4XXJSONResponse(unauthorized()), nil
 	}
@@ -82,11 +82,11 @@ func (v *VaultService) UpdatePasswordKey(ctx context.Context, request openapi.Up
 		KdfSalt:            request.Body.KdfSalt,
 		WrappedKeyPassword: request.Body.WrappedKeyPassword,
 		VerifierHash:       hashVerifier(request.Body.Verifier),
-		ClerkUserID:        user.ID,
+		ClerkUserID:        userID,
 	})
 	if err != nil {
 		if isNotFound(err) {
-			hasKeys, err := v.queries.HasUserKeys(ctx, user.ID)
+			hasKeys, err := v.queries.HasUserKeys(ctx, userID)
 			if err != nil {
 				logger.Err(err).Msg("Unable to check for key bundle.")
 				return openapi.UpdatePasswordKey5XXJSONResponse(serverError(ctx)), nil
@@ -111,14 +111,14 @@ func (v *VaultService) UpdatePasswordKey(ctx context.Context, request openapi.Up
 
 // (PUT /keys/verifier)
 func (v *VaultService) SetKeyVerifier(ctx context.Context, request openapi.SetKeyVerifierRequestObject) (openapi.SetKeyVerifierResponseObject, error) {
-	user, logger, err := v.caller(ctx)
+	userID, logger, err := v.caller(ctx)
 	if err != nil {
 		return openapi.SetKeyVerifier4XXJSONResponse(unauthorized()), nil
 	}
 
 	rows, err := v.queries.SetKeyVerifier(ctx, sqlc.SetKeyVerifierParams{
 		VerifierHash: hashVerifier(&request.Body.Verifier),
-		ClerkUserID:  user.ID,
+		ClerkUserID:  userID,
 	})
 	if err != nil {
 		logger.Err(err).Msg("Unable to set key verifier.")
@@ -128,7 +128,7 @@ func (v *VaultService) SetKeyVerifier(ctx context.Context, request openapi.SetKe
 		return openapi.SetKeyVerifier204Response{}, nil
 	}
 
-	hasKeys, err := v.queries.HasUserKeys(ctx, user.ID)
+	hasKeys, err := v.queries.HasUserKeys(ctx, userID)
 	if err != nil {
 		logger.Err(err).Msg("Unable to check for key bundle.")
 		return openapi.SetKeyVerifier5XXJSONResponse(serverError(ctx)), nil

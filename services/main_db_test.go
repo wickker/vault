@@ -14,7 +14,6 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
@@ -169,7 +168,7 @@ func newEnv(t *testing.T) *env {
 // ctx is a request context for a signed-in user. Clerk is not involved.
 func (e *env) ctx(user string) context.Context {
 	ctx := reqctx.WithLogger(context.Background(), zerolog.New(&e.logs))
-	return reqctx.WithUser(ctx, &clerk.User{ID: user})
+	return reqctx.WithUserID(ctx, user)
 }
 
 // result is what a client gets back: the status and the body.

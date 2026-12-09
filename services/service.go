@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog"
@@ -28,17 +27,17 @@ func NewVaultService(queries *sqlc.Queries, dbPool *pgxpool.Pool) *VaultService 
 	}
 }
 
-// caller returns the signed-in user and a logger that carries their ID. The
-// error means there is no user, and the handler answers 401.
-func (v *VaultService) caller(ctx context.Context) (*clerk.User, zerolog.Logger, error) {
+// caller returns the signed-in user's ID and a logger that carries it. The
+// error means there is no user ID, and the handler answers 401.
+func (v *VaultService) caller(ctx context.Context) (string, zerolog.Logger, error) {
 	logger := reqctx.Logger(ctx)
-	user, ok := reqctx.User(ctx)
+	userID, ok := reqctx.UserID(ctx)
 	if !ok {
-		err := errors.New("failed to read clerk user from context")
-		logger.Err(err).Msg("Unable to read clerk user from context.")
-		return nil, logger, err
+		err := errors.New("no user ID in the request context")
+		logger.Err(err).Msg("Unable to read the user ID from context.")
+		return "", logger, err
 	}
-	return user, logger.With().Str("user_id", user.ID).Logger(), nil
+	return userID, logger.With().Str("user_id", userID).Logger(), nil
 }
 
 func encVersion(sent *openapi.EncVersion) openapi.EncVersion {

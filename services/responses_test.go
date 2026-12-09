@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/rs/zerolog"
 	"vault/db/sqlc"
 	"vault/openapi"
@@ -30,7 +29,7 @@ func TestServerErrorHidesTheWrappedError(t *testing.T) {
 		t.Run(leak, func(t *testing.T) {
 			ctx := reqctx.WithLogger(context.Background(), zerolog.Nop())
 			ctx = reqctx.WithRequestID(ctx, requestID)
-			ctx = reqctx.WithUser(ctx, &clerk.User{ID: "user_a"})
+			ctx = reqctx.WithUserID(ctx, "user_a")
 			svc := NewVaultService(sqlc.New(&fakeDB{failErr: errors.New(leak)}), nil)
 
 			resp, err := svc.UpdateCategory(ctx, openapi.UpdateCategoryRequestObject{CategoryId: 1, Body: &openapi.UpdateCategoryJSONRequestBody{Name: "x", Color: "#fff", EncVersion: &v2}})

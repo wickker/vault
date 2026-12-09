@@ -1,5 +1,5 @@
 // Package reqctx owns the context keys for what the middleware knows about a
-// request: the signed-in user, the request ID and the request-scoped logger.
+// request: the signed-in user's ID, the request ID and the request-scoped logger.
 //
 // Values live in the request's context.Context under unexported typed keys.
 // Gin hands its own *gin.Context to the handlers as their context.Context, and
@@ -10,7 +10,6 @@ package reqctx
 import (
 	"context"
 
-	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 )
@@ -18,13 +17,14 @@ import (
 type key int
 
 const (
-	userKey key = iota
+	userIDKey key = iota
 	requestIDKey
 	loggerKey
 )
 
-func WithUser(ctx context.Context, u *clerk.User) context.Context {
-	return context.WithValue(ctx, userKey, u)
+// WithUserID stores the signed-in user's Clerk ID, the verified token's subject.
+func WithUserID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, userIDKey, id)
 }
 
 func WithRequestID(ctx context.Context, id string) context.Context {
@@ -35,10 +35,10 @@ func WithLogger(ctx context.Context, l zerolog.Logger) context.Context {
 	return context.WithValue(ctx, loggerKey, l)
 }
 
-// User returns the signed-in user. ok is false when no user was stored.
-func User(ctx context.Context) (u *clerk.User, ok bool) {
-	u, ok = ctx.Value(userKey).(*clerk.User)
-	return u, ok && u != nil
+// UserID returns the signed-in user's Clerk ID. ok is false when none was stored.
+func UserID(ctx context.Context) (id string, ok bool) {
+	id, _ = ctx.Value(userIDKey).(string)
+	return id, id != ""
 }
 
 // RequestID returns the request ID. ok is false when none was stored.
