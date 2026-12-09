@@ -61,5 +61,7 @@ jobs:
       - run: make server
       - run: make models
       - run: sqlc generate
-      - name: Fail if regenerating changed any file
-        run: git diff --exit-code
+      - name: Fail if regenerating changed or added any file
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"

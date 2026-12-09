@@ -8,4 +8,5 @@ linters:
     rules:
       # String context keys are PR 6's job (typed keys). Drop this rule there.
       - linters: [staticcheck]
+        path: _test\.go
         text: "SA1029"
