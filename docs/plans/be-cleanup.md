@@ -53,13 +53,15 @@ Review-gated: PR 2 changes what a user sees, so it waits for the owner's review 
 
 ## PR 1: CI on every PR
 
-- [ ] Depends on: nothing.
-- [ ] Files: `.github/workflows/ci.yml` (new), `.golangci.yml` (new).
-- [ ] Change: one workflow on `pull_request` and on push to `main`. It runs `go build ./...`, `go vet ./...`, `go test ./...` and `golangci-lint run`, with the generated files excluded. A drift job runs `make server`, `make models` and `sqlc generate`, then `git diff --exit-code`.
-- [ ] Result: every PR shows a CI check next to `docs-check`.
-- [ ] Unit: `golangci-lint run` passes locally with the new config.
-- [ ] Live: the PR's own CI run is green. Two throwaway commits on the PR branch, dropped before merge, prove the jobs can fail. A changed `description` in `openapi.yaml` with no regeneration fails the drift job. A flipped assertion in `middleware/auth_test.go` fails the test job. Pass: one red run for each, then green after the drop.
-- [ ] Perf: none, no runtime path. Record the job's wall time in the PR body.
+Merged as [wickker/vault#34](https://github.com/wickker/vault/pull/34) on 2026-12-09. Verifier: PASS at f26307f.
+
+- [x] Depends on: nothing.
+- [x] Files: `.github/workflows/ci.yml` (new), `.golangci.yml` (new).
+- [x] Change: one workflow on `pull_request` and on push to `main`. It runs `go build ./...`, `go vet ./...`, `go test ./...` and `golangci-lint run`, with the generated files excluded. A drift job runs `make server`, `make models` and `sqlc generate`, then fails if `git status --porcelain` shows any changed or new file.
+- [x] Result: every PR shows a CI check next to `docs-check`.
+- [x] Unit: `golangci-lint run` passes locally with the new config.
+- [x] Live: the PR's own CI run is green. Two throwaway commits on the PR branch, dropped before merge, prove the jobs can fail. A changed `description` in `openapi.yaml` with no regeneration fails the drift job. A flipped assertion in `middleware/auth_test.go` fails the test job. Pass: one red run for each, then green after the drop.
+- [x] Perf: none, no runtime path. Record the job's wall time in the PR body.
 
 ## PR 2: remove the frontend migration screen (vaultfrontend)
 
