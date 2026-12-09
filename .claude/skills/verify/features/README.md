@@ -25,6 +25,13 @@ Never drive an API on port 9000 that `up.sh` did not start.
 - Search `server.log` for every value that you sent as a secret.
 - If you cannot drive a path, report the command that you tried and the missing precondition. Do not report the path as verified through a different path.
 
+## How each rule is proved
+
+- The business rules (scoping, soft deletes, stored as sent, the version 1 block, the key bundle and verifier rules) are proved by Go tests in `services/*_db_test.go`. They call `VaultService` against a real Postgres. Run them with `make test-db`, about 4 s.
+- `scripts/journeys/auth.sh` proves the Clerk side: every token variant against the real binary.
+- `scripts/journeys/smoke.sh` proves the wiring in one pass with real tokens for both users: the OpenAPI validator, error bodies, `X-Request-Id`, what the real binary stores, and what its log holds.
+- Each feature file names the test or journey step that proves each sub-feature.
+
 ## Feature entry contract
 
 Each feature file starts with a title and one paragraph about what the user sees. Then it has these four sections, in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with api.sh`, and `Gotchas`.

@@ -11,6 +11,8 @@ Every call to a route in `openapi/openapi.yaml` under `/protected` needs a valid
 - `auth-azp-wrong`: A valid token from another origin gets 401.
 - `auth-azp-prefix`: A valid token whose `azp` is only a substring of an allowed origin gets 401.
 
+`journeys/auth.sh` proves every case above on real Clerk tokens. No Go test covers them.
+
 ## How to get to it (user POV)
 
 - A user signs in on the frontend. Every API call from the frontend then carries the Clerk session token.
