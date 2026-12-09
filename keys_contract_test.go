@@ -40,8 +40,12 @@ func validVerifier() string {
 
 func TestKeyBundleContract(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	swagger, err := getSwagger()
+	if err != nil {
+		t.Fatal(err)
+	}
 	router := gin.New()
-	router.Use(ginmiddleware.OapiRequestValidatorWithOptions(getSwagger(), &ginmiddleware.Options{ErrorHandler: validationErrorHandler}))
+	router.Use(ginmiddleware.OapiRequestValidatorWithOptions(swagger, &ginmiddleware.Options{ErrorHandler: validationErrorHandler}))
 	accept := func(c *gin.Context) { c.Status(http.StatusNoContent) }
 	router.POST("/protected/keys", accept)
 	router.PUT("/protected/keys/password", accept)
