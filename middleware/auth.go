@@ -87,7 +87,15 @@ func (c *keyCache) key(ctx context.Context, kid string) (*clerk.JSONWebKey, erro
 		return k, nil
 	}
 
-	c.fetchMu.Lock()
+	if set := c.keys.Load(); set != nil && set.keys[kid] != nil {
+		// Stale but known: don't queue behind a refresh already in flight,
+		// or a hanging Clerk would let one request through per fetch timeout.
+		if !c.fetchMu.TryLock() {
+			return set.keys[kid], nil
+		}
+	} else {
+		c.fetchMu.Lock()
+	}
 	defer c.fetchMu.Unlock()
 	now := c.now()
 	// A fetch that finished while this request waited for the lock may have the key.

@@ -75,17 +75,29 @@ type fakeClerk struct {
 	mu      sync.Mutex
 	keys    []*clerk.JSONWebKey
 	err     error
+	hold    chan struct{}
 	fetches int
 }
 
 func (f *fakeClerk) fetch(context.Context) (*clerk.JSONWebKeySet, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.fetches++
-	if f.err != nil {
-		return nil, f.err
+	keys, err, hold := slices.Clone(f.keys), f.err, f.hold
+	f.mu.Unlock()
+	if hold != nil {
+		<-hold
 	}
-	return &clerk.JSONWebKeySet{Keys: slices.Clone(f.keys)}, nil
+	if err != nil {
+		return nil, err
+	}
+	return &clerk.JSONWebKeySet{Keys: keys}, nil
+}
+
+// holdFetches makes each fetch wait until release is closed, like a hanging Clerk.
+func (f *fakeClerk) holdFetches(release chan struct{}) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hold = release
 }
 
 func (f *fakeClerk) serve(keys ...*clerk.JSONWebKey) {
@@ -359,4 +371,54 @@ func TestAuthStaleKeysServeWhileClerkIsDown(t *testing.T) {
 	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 3)
 	h.clock.advance(time.Second)
 	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 3)
+}
+
+// While an hourly refresh hangs, requests with a cached kid don't wait for it.
+func TestAuthStaleKeyDoesNotWaitForAHangingRefresh(t *testing.T) {
+	k1 := newSigningKey(t, "kid_1")
+	h := newAuthHarness(t, k1.public())
+	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 1)
+
+	release := make(chan struct{})
+	h.clerk.holdFetches(release)
+	h.clock.advance(time.Hour)
+	first, second := k1.good(t, "user_a"), k1.good(t, "user_b")
+
+	refreshing := make(chan int, 1)
+	go func() {
+		code, _ := h.call(first)
+		refreshing <- code
+	}()
+	for h.clerk.fetchCount() < 2 {
+		time.Sleep(time.Millisecond)
+	}
+
+	done := make(chan int, 1)
+	go func() {
+		code, _ := h.call(second)
+		done <- code
+	}()
+	select {
+	case code := <-done:
+		if code != 200 {
+			t.Errorf("cached kid during a refresh: got %d, want 200", code)
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("a request with a cached kid waited for the hanging refresh")
+	}
+
+	close(release)
+	if code := <-refreshing; code != 200 {
+		t.Errorf("the request that refreshed: got %d, want 200", code)
+	}
+}
+
+func TestLoggedKidIsCapped(t *testing.T) {
+	long := strings.Repeat("k", 70_000)
+	if got := loggedKid(long); len(got) != maxLoggedKidLen+len("...") {
+		t.Errorf("len(loggedKid(70000 chars)) = %d, want %d", len(got), maxLoggedKidLen+3)
+	}
+	if got := loggedKid("kid_1"); got != "kid_1" {
+		t.Errorf("loggedKid(%q) = %q, want it unchanged", "kid_1", got)
+	}
 }
