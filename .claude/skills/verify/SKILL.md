@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Drive the Vault Go API the way its React frontend does, against a throwaway Postgres and real Clerk dev-instance tokens, and capture evidence. Use it to prove a backend change works before you call it done or open a PR. It covers the azp check, cross-user isolation, CRUD on categories, items and records, browser-encrypted (version 2) rows stored as sent, the wrapped key bundle, and the version 1 write block with `GET /migration/status`.
+description: Drive the Vault Go API the way its React frontend does, against a throwaway Postgres and real Clerk dev-instance tokens, and capture evidence. Use it to prove a backend change works before you call it done or open a PR. It covers the azp check, cross-user isolation, CRUD on categories, items and records, browser-encrypted (version 2) rows stored as sent, the wrapped key bundle, and the version 1 write block.
 ---
 
 # Verify Vault
@@ -86,19 +86,17 @@ $S/api.sh none - GET /categories
 
 The syntax is `api.sh <a|b|none> <variant> METHOD PATH [JSON]`. It prints the status code and the body on one line, for example `201 {"color":"#fff","id":1,"name":"c"}`. It also adds the call to `<evidence>/calls.log`. With `none`, the call has no `Authorization` header. `PATH` is the path from `openapi/openapi.yaml` without the `/protected` prefix. That file lists every route and its parameters.
 
-Seven journeys run a full scenario. Each one writes its own evidence file and exits with 0 when every case passes:
+Five journeys run a full scenario. Each one writes its own evidence file and exits with 0 when every case passes:
 
 ```bash
 $S/journeys/auth.sh
 $S/journeys/cross-user.sh
 $S/journeys/client-encrypted.sh
-$S/journeys/migration.sh
-$S/journeys/default-category.sh
 $S/journeys/verifier.sh
 $S/journeys/keys.sh
 ```
 
-`auth.sh` sends each token variant and checks the status code. `cross-user.sh` has user B try to read and change user A's data. `keys.sh` creates, reads, and replaces key bundles as both users and compares the stored bytes with the sent ones. It needs a new database, so run it last: it leaves a bundle for each user. `client-encrypted.sh` creates version 2 categories, items, and records with random base64 names and values, and compares each stored row with the sent bytes. `migration.sh` seeds version 1 rows with SQL, shows that every version 1 write gets 409 for a user with a bundle and for one without, that version 2 writes get 201 and 200, and that `GET /migration/status` counts only the caller's live version 1 rows and drops as rows are rewritten. It removes both users' bundles when it starts and ends, so run it before `keys.sh`. `default-category.sh` seeds a user B whose items point at user A's category, applies `db/schemas/v5.sql` by hand, and checks that B ends with its own version 1 "Default" and that a second run changes nothing. It also removes both bundles at start and end, so run it before `keys.sh`. `verifier.sh` drives the verifier gate on `PUT /keys/password` and `PUT /keys/verifier` as both users, reads `verifier_hash` from the database, and checks the 400 and 404 error bodies. It removes both bundles at start and end, so run it before `keys.sh`.
+`auth.sh` sends each token variant and checks the status code. `cross-user.sh` has user B try to read and change user A's data. `keys.sh` creates, reads, and replaces key bundles as both users and compares the stored bytes with the sent ones. It needs a new database, so run it last: it leaves a bundle for each user. `client-encrypted.sh` creates version 2 categories, items, and records with random base64 names and values, and compares each stored row with the sent bytes. `verifier.sh` drives the verifier gate on `PUT /keys/password` and `PUT /keys/verifier` as both users, reads `verifier_hash` from the database, and checks the 400 and 404 error bodies. It removes both bundles at start and end, so run it before `keys.sh`.
 
 To check side effects, query the database. Record values must equal what the client sent, and deletes must set `deleted_at`:
 
@@ -141,10 +139,10 @@ Keep this section true. A PR that changes the result of a journey also updates t
 
 These results are from 2026-12-08, on `main` at bc27b43, which includes the removal of `ENCRYPTION_KEY` in #30. Every journey ran in one pass, in the order listed under Drive, on one fresh database, with `keys.sh` last.
 
+On 2026-12-09, PR 3 of the backend cleanup removed `GET /migration/status`, `journeys/migration.sh` and `journeys/default-category.sh`. `GET /migration/status` now returns `404 {"message":"not found"}`. The version 1 write block stays, and `journeys/client-encrypted.sh` and `services/stale_client_test.go` still prove it. The five journeys below ran on this branch and gave the same results as on 2026-12-08.
+
 - `journeys/auth.sh` passes. Tokens with no `azp`, `azp=http://localhost` or `azp=https://evil.example` get 401.
 - `journeys/cross-user.sh` passes. Every call by user B on user A's IDs, sent as version 2, gets `404 {"message":"not found"}`, and A's data is unchanged. A's stored record value equals the string A sent.
 - `journeys/keys.sh` passes. Each user's `user_keys` row equals the bytes that user sent, bodies equal the sent bundle plus `has_verifier: false`, a second `POST /keys` gets 409, and user B gets 404 on `GET /keys` and `PUT /keys/password` until B creates a bundle.
 - `journeys/verifier.sh` passes. A bundle created with a verifier reads `has_verifier: true` with no hash field, and its `verifier_hash` is the SHA-256 of the sent bytes. A wrong, missing or other-user verifier on `PUT /keys/password` gets `403 {"message":"forbidden"}` and leaves `GET /keys` and the row byte for byte the same. The right one gets 200 and stores the new salt and password copy. On a bundle with no verifier, `PUT /keys/password` with none gets 200 and `has_verifier` stays false, `PUT /keys/verifier` gets 204, the same verifier again gets 204 and leaves the hash unchanged, a different one gets `409 {"message":"verifier already set"}` and leaves it unchanged, and then none gets 403 and the set one gets 200. A second bundle with no verifier takes one from `PUT /keys/password` (200, `has_verifier: true`). User B gets 404 before it has a bundle and never changes A's `verifier_hash`. A malformed body gets `400 {"message":"invalid request"}` with an `X-Request-Id` header, an unknown path gets `404 {"message":"not found"}`, and a 31-byte verifier, an extra field on `PUT /keys/verifier`, or `has_verifier` in a `POST /keys` body gets `400 {"message":"invalid request"}`. `server.log` holds no verifier or hash, and each 403 line carries a user ID.
 - `journeys/client-encrypted.sh` passes. Each version 2 name and value in the database equals the sent string byte for byte, reads return it unchanged, `search_phrase` returns version 2 items whatever the phrase, and a version 1 name over 255 characters gets `409 {"message":"This version of Vault is out of date. Reload the app."}` and writes no row. A version 1 item and record that the journey seeds with `psql` read back as stored, with `enc_version` 1. The `PUT` that sends version 2 moves the seeded record to version 2.
-- `journeys/migration.sh` passes. On version 1 rows that it seeds with `psql`, every version 1 create and update of categories, items and records gets `409 {"message":"This version of Vault is out of date. Reload the app."}` and changes no row, for A with no bundle, for B with no bundle, and for A after it creates one. Version 2 ones get 201 and 200, version 1 reads return the stored values, and `GET /migration/status` equals the database's own count of the caller's live version 1 rows after every step.
-- `journeys/default-category.sh` passes, with its setup rows written as version 2. With B's two live items and one soft-deleted item pointing at A's category, the owner's count query reads `2|1`. After `v5.sql`, B has one version 1 "Default" (`#F4C578`, owned by B), the two live items point at it, A's category and item rows, B's own-category item and B's soft-deleted item are unchanged, the count reads `0|0`, and a second run leaves the hash of `categories` and `items` unchanged.
