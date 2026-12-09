@@ -17,7 +17,7 @@ This README covers setup and the everyday commands. The facts themselves live in
 - Go, at the version in `go.mod`
 - A PostgreSQL database
 - A Clerk application
-- Docker, for verification only
+- Docker, for `make test-db` and verification
 
 ## Setup
 
@@ -54,6 +54,15 @@ The API listens on `:9000`. `GET /` is the health check. Every other route is th
 - Then `go build ./...`
 
 Never edit `openapi/*.gen.go` or `db/sqlc/*` by hand.
+
+## Test
+
+```bash
+go test ./...   # the database tests skip
+make test-db    # starts a postgres:17 container and runs every test, needs Docker
+```
+
+`CLAUDE.md` explains `TEST_DATABASE_URL` and how to write a database test.
 
 ## Verify a change
 

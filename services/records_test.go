@@ -47,8 +47,6 @@ func TestRecordWritesLogUserIDAndNeverTheValue(t *testing.T) {
 	}
 }
 
-var v2 = openapi.EncVersionClient
-
 func createRecord(svc *VaultService, ctx context.Context) error {
 	resp, err := svc.CreateRecord(ctx, openapi.CreateRecordRequestObject{
 		Body: &openapi.CreateRecordJSONRequestBody{Name: "password", Value: leakValue, ItemId: 1, EncVersion: &v2},

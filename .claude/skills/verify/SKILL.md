@@ -86,6 +86,8 @@ $S/api.sh none - GET /categories
 
 The syntax is `api.sh <a|b|none> <variant> METHOD PATH [JSON]`. It prints the status code and the body on one line, for example `201 {"color":"#fff","enc_version":2,"id":1,"name":"c"}`. It also adds the call to `<evidence>/calls.log`. With `none`, the call has no `Authorization` header. `PATH` is the path from `openapi/openapi.yaml` without the `/protected` prefix. That file lists every route and its parameters.
 
+The business rules (user scoping, soft deletes, the version 1 block, the category 409, cascade deletes, the key bundle and verifier rules) also have Go tests in `services/*_db_test.go`. They call `VaultService` against a real Postgres, with no Clerk, and run with `make test-db`. The journeys below prove the same rules end to end over HTTP with real tokens.
+
 Five journeys run a full scenario. Each one writes its own evidence file and exits with 0 when every case passes:
 
 ```bash
@@ -141,7 +143,7 @@ These results are from 2026-12-08, on `main` at bc27b43, which includes the remo
 
 On 2026-12-09, PR 4 of the backend cleanup added the JWT reuse and the local-image check above. A full run is `up.sh`, then `auth.sh`, `cross-user.sh`, `client-encrypted.sh`, `verifier.sh` and `keys.sh`, timed to the end of `keys.sh` and not counting `down.sh`. Each side ran 3 times, alternating, on the same 8-core Mac. The release branch head at 58ed93d had a median of 153.6 s (range 147.7 to 165.1 s). This branch had a median of 59.8 s (range 55.6 to 68.7 s). Every journey exited 0 on all six runs, and the status code on each of the 76 `calls.log` lines matched between each baseline and branch pair. The remaining time is the API's own work on each protected call, about 0.4 to 0.6 s for a call with a cached token while `GET /` takes 1 ms, plus a 0.9 to 1.5 s mint per user and variant each minute.
 
-On 2026-12-09, PR 3 of the backend cleanup removed `GET /migration/status`, `journeys/migration.sh` and `journeys/default-category.sh`. `GET /migration/status` now returns `404 {"message":"not found"}`. The version 1 write block stays. `services/stale_client_test.go` proves it for create and update on categories, items and records, and `journeys/client-encrypted.sh` drives one live case, a `POST /categories`. The five journeys below ran on this branch and gave the same results as on 2026-12-08. They gave the same results again at e1047ec, the end of phase 1.
+On 2026-12-09, PR 3 of the backend cleanup removed `GET /migration/status`, `journeys/migration.sh` and `journeys/default-category.sh`. `GET /migration/status` now returns `404 {"message":"not found"}`. The version 1 write block stays. `services/encversion_db_test.go` proves it, against a real Postgres, for create and update on categories, items and records, and that no row changes, and `journeys/client-encrypted.sh` drives one live case, a `POST /categories`. The five journeys below ran on this branch and gave the same results as on 2026-12-08. They gave the same results again at e1047ec, the end of phase 1.
 
 - `journeys/auth.sh` passes. Tokens with no `azp`, `azp=http://localhost` or `azp=https://evil.example` get 401.
 - `journeys/cross-user.sh` passes. Every call by user B on user A's IDs, sent as version 2, gets `404 {"message":"not found"}`, and A's data is unchanged. A's stored record value equals the string A sent.

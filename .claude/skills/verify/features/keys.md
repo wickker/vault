@@ -77,7 +77,7 @@ To drive one call by hand, build a bundle with `openssl rand 60 | openssl base64
 
 ## Gotchas
 
-- The 409 for version 1 writes is about `enc_version` on categories, items and records, not the bundle `version`. It holds for every user, with or without a bundle. `services/stale_client_test.go` proves it for create and update on categories, items and records. `journeys/client-encrypted.sh` drives one live case, a `POST /categories`.
+- The 409 for version 1 writes is about `enc_version` on categories, items and records, not the bundle `version`. It holds for every user, with or without a bundle. `services/encversion_db_test.go` proves it, against a real Postgres, for create and update on categories, items and records, and that no row changes. `journeys/client-encrypted.sh` drives one live case, a `POST /categories`.
 - `openssl rand -base64 60` wraps its output at 64 characters. The newline breaks the 80-character pattern and gets 400. Use `openssl rand 60 | openssl base64 -A`.
 - The journey needs an empty `user_keys` table. Run `down.sh` and `up.sh` before you run it again.
 - A bundle with no `verifier_hash` (made before the gate, or by a client that sent none) is as open as before: any valid Clerk session can replace its password copy, or set the first verifier. The first verifier written wins, from `POST /keys`, `PUT /keys/verifier` or `PUT /keys/password`. Once set, it never changes.
