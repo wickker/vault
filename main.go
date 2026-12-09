@@ -42,9 +42,14 @@ func main() {
 
 	clerk.SetKey(envCfg.ClerkSecretKey)
 
+	swagger, err := getSwagger()
+	if err != nil {
+		log.Fatal().Err(err).Msg("Unable to load the embedded OpenAPI spec.")
+	}
+
 	router := setupGin(envCfg)
 
-	protectedRoutes := router.Group("protected", middleware.Auth(envCfg.FrontendOrigins), ginmiddleware.OapiRequestValidatorWithOptions(getSwagger(), &ginmiddleware.Options{ErrorHandler: validationErrorHandler}))
+	protectedRoutes := router.Group("protected", middleware.Auth(envCfg.FrontendOrigins), ginmiddleware.OapiRequestValidatorWithOptions(swagger, &ginmiddleware.Options{ErrorHandler: validationErrorHandler}))
 	vaultService := services.NewVaultService(queries, pool)
 	vaultHandler := openapi.NewStrictHandler(vaultService, nil)
 	openapi.RegisterHandlersWithOptions(protectedRoutes, vaultHandler, openapi.GinServerOptions{
@@ -59,7 +64,7 @@ func main() {
 	// initializing the server in a goroutine so that it does not block graceful shutdown
 	go func() {
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Err(err).Msg("Unable to initialise server.")
+			log.Fatal().Err(err).Msg("Unable to initialise server.")
 		}
 	}()
 
@@ -147,22 +152,15 @@ func loadEnv() config.EnvConfig {
 
 	var envCfg config.EnvConfig
 	if err := env.Parse(&envCfg); err != nil {
-		log.Err(err).Msg("Unable to parse environment variables to struct.")
+		log.Fatal().Err(err).Msg("Unable to parse environment variables to struct.")
 	}
 	return envCfg
 }
 
-func getSwagger() *openapi3.T {
-	spec, err := os.ReadFile("openapi/openapi.yaml")
+func getSwagger() (*openapi3.T, error) {
+	swagger, err := openapi.GetSwagger()
 	if err != nil {
-		log.Err(err).Msg("Unable to open and read openapi yaml.")
-		return nil
-	}
-
-	swagger, err := openapi3.NewLoader().LoadFromData(spec)
-	if err != nil {
-		log.Err(err).Msg("Unable to load Swagger.")
-		return nil
+		return nil, fmt.Errorf("load embedded spec: %w", err)
 	}
 
 	updatedPaths := &openapi3.Paths{}
@@ -170,5 +168,5 @@ func getSwagger() *openapi3.T {
 		updatedPaths.Set(fmt.Sprintf("/protected%s", k), v)
 	}
 	swagger.Paths = updatedPaths
-	return swagger
+	return swagger, nil
 }

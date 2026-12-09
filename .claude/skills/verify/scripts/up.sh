@@ -12,7 +12,7 @@ if lsof -nP -iTCP:"$API_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
   echo "stop it yourself (it may be the owner's dev server), then retry." >&2; exit 1
 fi
 
-mkdir -p "$STATE/run/openapi"
+mkdir -p "$STATE/run"
 EV="$(evidence_dir)"
 
 docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
@@ -33,7 +33,6 @@ for f in "$REPO"/db/schemas/v*.sql; do
 done
 
 (cd "$REPO" && go build -o "$STATE/run/vault-server" .)
-cp "$REPO/openapi/openapi.yaml" "$STATE/run/openapi/openapi.yaml"
 
 (
   cd "$STATE/run"
