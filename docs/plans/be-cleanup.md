@@ -48,7 +48,7 @@ Review-gated: PR 2 changes what a user sees, so it waits for the owner's review 
 
 ## Owner tasks outside the PRs
 
-- [ ] After PR 1 merges, turn on branch protection for `main` and `release/be-cleanup` in `wickker/vault`, with the CI job and `docs-check` as required checks. Claude can do this with `gh api` on your yes.
+- [ ] After PR 1 merges, turn on branch protection for `main` and `release/be-cleanup` in `wickker/vault`, with the CI jobs `build`, `vet`, `test`, `lint` and `codegen-drift`, plus `docs-check`, as required checks. Claude can do this with `gh api` on your yes.
 - [ ] Say go for each release merge (R-FE, then R-BE), because each one deploys.
 
 ## PR 1: CI on every PR
