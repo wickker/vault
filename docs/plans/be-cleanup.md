@@ -90,27 +90,33 @@ Merged as [wickker/vault#35](https://github.com/wickker/vault/pull/35) on 2026-1
 
 ## PR 4: faster verify
 
-- [ ] Depends on: PR 3.
-- [ ] Files: `.claude/skills/verify/scripts/token.sh`, `up.sh`, `SKILL.md`.
-- [ ] Change: `token.sh` caches each user and variant's JWT with the time it was minted, and reuses it for 50 s. `up.sh` pulls `postgres:17` only when `docker image inspect` finds no local copy.
-- [ ] Result: a full journey run takes a fraction of today's time. Every journey gives the same results.
-- [ ] Unit: none, shell only.
-- [ ] Live: run every journey in the documented order on a fresh `up.sh`, on the release branch head and then on the PR branch. Pass: every journey exits 0, and the status code on each line of `calls.log` matches between the two runs.
-- [ ] Perf: metric is the wall time of the full journey run, measured with `time` around the documented order on a fresh `up.sh`. Measure the release branch head first, 3 runs, and take the median. Fails if the branch's median is not at most half the baseline. Prototype result from 2026-12-08: one token mint took 3.3 s, 1.8 s and 1.0 s over 3 runs, and a 2026-12-04 run averaged 1.6 s per call over 111 calls. Token minting is the main cost.
+Merged as [wickker/vault#37](https://github.com/wickker/vault/pull/37) on 2026-12-09. Verifier: PASS+NOTES at 36f7e57. Full run median 152.1 s on the base and 54.6 s on the head, 3 alternating runs each. The remaining time is Clerk's `user.Get` and key fetch on every protected request.
+
+- [x] Depends on: PR 3.
+- [x] Files: `.claude/skills/verify/scripts/token.sh`, `up.sh`, `SKILL.md`.
+- [x] Change: `token.sh` caches each user and variant's JWT with the time it was minted, and reuses it for 50 s. `up.sh` pulls `postgres:17` only when `docker image inspect` finds no local copy.
+- [x] Result: a full journey run takes a fraction of today's time. Every journey gives the same results.
+- [x] Unit: none, shell only.
+- [x] Live: run every journey in the documented order on a fresh `up.sh`, on the release branch head and then on the PR branch. Pass: every journey exits 0, and the status code on each line of `calls.log` matches between the two runs.
+- [x] Perf: metric is the wall time of the full journey run, measured with `time` around the documented order on a fresh `up.sh`. Measure the release branch head first, 3 runs, and take the median. Fails if the branch's median is not at most half the baseline. Prototype result from 2026-12-08: one token mint took 3.3 s, 1.8 s and 1.0 s over 3 runs, and a 2026-12-04 run averaged 1.6 s per call over 111 calls. Token minting is the main cost.
 
 ## PR 5: embedded spec and fatal startup errors
 
-- [ ] Depends on: PR 4.
-- [ ] Files: `main.go`, `main_test.go`, `keys_contract_test.go`, `.claude/skills/verify/scripts/up.sh`, `SKILL.md`.
-- [ ] Change: `getSwagger` loads the spec with the generated `openapi.GetSwagger()` instead of reading `openapi/openapi.yaml` from disk. `loadEnv` exits when env parsing fails. A `ListenAndServe` error other than `ErrServerClosed` exits the process. `up.sh` stops copying the spec into the run folder.
-- [ ] Result: the binary runs from any folder. A taken port stops it with an error, not a silent hang.
-- [ ] Unit: `go test ./...` passes with the embedded spec.
-- [ ] Live: `up.sh` with no spec copy, then every journey. Pass: each exits 0. Then start a second `vault-server` while the first holds port 9000. Pass: it exits non-zero within 5 s and logs the bind error.
-- [ ] Perf: none, startup only.
+Merged as [wickker/vault#38](https://github.com/wickker/vault/pull/38) on 2026-12-09. Verifier: PASS+NOTES at cc9bff9. The `env.Parse` exit can't trigger yet, because every `EnvConfig` field is a plain string.
+
+- [x] Depends on: PR 4.
+- [x] Files: `main.go`, `main_test.go`, `keys_contract_test.go`, `.claude/skills/verify/scripts/up.sh`, `SKILL.md`.
+- [x] Change: `getSwagger` loads the spec with the generated `openapi.GetSwagger()` instead of reading `openapi/openapi.yaml` from disk. `loadEnv` exits when env parsing fails. A `ListenAndServe` error other than `ErrServerClosed` exits the process. `up.sh` stops copying the spec into the run folder.
+- [x] Result: the binary runs from any folder. A taken port stops it with an error, not a silent hang.
+- [x] Unit: `go test ./...` passes with the embedded spec.
+- [x] Live: `up.sh` with no spec copy, then every journey. Pass: each exits 0. Then start a second `vault-server` while the first holds port 9000. Pass: it exits non-zero within 5 s and logs the bind error.
+- [x] Perf: none, startup only.
 
 ## PR S1: end-of-phase sync
 
-- [ ] Run `/maintain-verification-skill` and land its fixes as their own PR.
+Merged as [wickker/vault#39](https://github.com/wickker/vault/pull/39) on 2026-12-09. Verifier: PASS+NOTES at ae2e853. It also found [wickker/vault#40](https://github.com/wickker/vault/issues/40): CORS splits `FRONTEND_ORIGINS` without trimming, so a space or trailing comma crashes startup.
+
+- [x] Run `/maintain-verification-skill` and land its fixes as their own PR.
 
 ## PR 6: typed context keys and one caller helper
 
