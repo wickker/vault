@@ -16,7 +16,7 @@ mkdir -p "$STATE/run/openapi"
 EV="$(evidence_dir)"
 
 docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
-docker pull -q postgres:17 >/dev/null
+docker image inspect postgres:17 >/dev/null 2>&1 || docker pull -q postgres:17 >/dev/null
 docker run -d --name "$PG_CONTAINER" -p "${PG_PORT}:5432" \
   -e POSTGRES_USER=vault -e POSTGRES_PASSWORD=vault -e POSTGRES_DB=vault \
   postgres:17 >/dev/null
