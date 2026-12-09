@@ -6,7 +6,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/rs/zerolog"
 	"vault/db/sqlc"
 	"vault/openapi"
@@ -29,7 +28,7 @@ func TestRecordWritesLogUserIDAndNeverTheValue(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var out bytes.Buffer
 			ctx := reqctx.WithLogger(context.Background(), zerolog.New(&out))
-			ctx = reqctx.WithUser(ctx, &clerk.User{ID: userID})
+			ctx = reqctx.WithUserID(ctx, userID)
 			svc := NewVaultService(sqlc.New(&fakeDB{userID: userID, okQueries: tt.okQueries}), nil)
 
 			if err := tt.call(svc, ctx); err != nil {

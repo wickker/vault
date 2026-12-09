@@ -11,7 +11,7 @@ Every call to a route in `openapi/openapi.yaml` under `/protected` needs a valid
 - `auth-azp-wrong`: A valid token from another origin gets 401.
 - `auth-azp-prefix`: A valid token whose `azp` is only a substring of an allowed origin gets 401.
 
-`journeys/auth.sh` proves every case above on real Clerk tokens. No Go test covers them.
+`journeys/auth.sh` proves every case above on real Clerk tokens. `middleware/auth_test.go` proves the signing key cache, and the `azp`, expiry and signature checks, on tokens it signs with keys it generates, with no Clerk.
 
 ## How to get to it (user POV)
 
@@ -38,4 +38,7 @@ Steps:
 - The `missing` variant comes from the Clerk Backend API. It is a real token with a valid signature. A 200 for it is a real security hole.
 - `middleware/auth.go` splits `FRONTEND_ORIGINS` on commas, trims each entry and skips empty ones, then accepts an `azp` only when it equals one entry exactly. Case and substrings don't match.
 - Outside dev, `middleware/cors.go` allows the same origin set, so a value auth accepts can't crash CORS at startup. `TestCorsAllowsTheOriginsAuthAllows` proves it. In dev, CORS allows any origin.
+- Auth calls Clerk only to fetch its signing keys (`GET /v1/jwks`), and caches them by `kid`. A token with an unknown `kid` fetches the set again, at most once every 5 s. The window runs from the end of the last fetch. Inside it an unknown `kid` gets 401 with no fetch, and one that arrives while a fetch is in flight waits for that fetch, so a token signed with a newly rotated key can get 401 for up to 5 s after the previous fetch. The set is also fetched again once it is an hour old, so a key Clerk removes stops working within the hour. If that refresh fails, the cached keys keep working until a fetch succeeds, and a request with a cached `kid` never waits for a refresh another request has in flight. A failed fetch with no usable cached key is a 401. The logged `kid` is cut to 64 characters. `TestAuth*` in `middleware/auth_test.go` proves each case.
+- Auth takes the user ID from the verified token's `sub` and never looks the user up. A user deleted in Clerk keeps access until their token expires, at most 60 s. A token with no `sub` gets 401.
+- To count Clerk calls in a live run, log each request the SDK sends from a scratch `http.RoundTripper` set with `clerk.SetBackend`, and never commit it. On 2026-12-09, `auth.sh` and `smoke.sh` on a fresh `up.sh` made one `GET /v1/jwks` and no user lookup for 44 protected calls.
 - `main.go` attaches the auth middleware to the `protected` route group. A route registered outside that group gets no auth check. A `/protected` path that matches no spec route is not in the group either: `curl -s localhost:9000/protected/nope` gets `404 {"message":"not found"}` with no token, not 401.
