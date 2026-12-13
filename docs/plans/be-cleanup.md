@@ -1,6 +1,6 @@
 # Vault backend cleanup plan
 
-## Status: planned 2026-12-08
+## Status: done 2026-12-13
 
 ## What changes
 
@@ -24,6 +24,12 @@ Every PR targets `release/be-cleanup` in its repo, never `main`. Both release br
 3. R-BE: `release/be-cleanup` into `main` in vault. Railway deploys it.
 
 R-FE lands first. If the backend went first, the live frontend would call `GET /migration/status` after PR 3 removed it. Each release merge is a deploy, so each waits for the owner's go.
+
+Released:
+
+- R-FE: [wickker/vaultfrontend#38](https://github.com/wickker/vaultfrontend/pull/38), merged 2026-12-09. Production served the new bundle about 100 s later. Signed in, it unlocked to the dashboard and called only `/keys`, `/items` and `/categories`, never `/migration/status`.
+- R-BE: [wickker/vault#51](https://github.com/wickker/vault/pull/51), merged 2026-12-13. Railway deployed it in about 60 s. `GET /` returns 200, `/protected/migration/status` returns 404, a preflight from the live frontend gets 204 and one from another origin gets 403. Signed in, keys, items and categories all returned 200. [wickker/vault#40](https://github.com/wickker/vault/issues/40) closed with the merge.
+- Both `release/be-cleanup` branches were deleted after the releases.
 
 ## Landing order and dependencies
 
@@ -52,8 +58,8 @@ Review-gated: PR 2 changes what a user sees, so it waits for the owner's review 
 
 ## Owner tasks outside the PRs
 
-- [ ] After PR 1 merges, turn on branch protection for `main` and `release/be-cleanup` in `wickker/vault`, with the CI jobs `build`, `vet`, `test`, `lint` and `codegen-drift`, plus `docs-check`, as required checks. Claude can do this with `gh api` on your yes.
-- [ ] Say go for each release merge (R-FE, then R-BE), because each one deploys.
+- [ ] After PR 1 merges, turn on branch protection for `main` in `wickker/vault`, with the CI jobs `build`, `vet`, `test`, `lint` and `codegen-drift`, plus `docs-check`, as required checks. Claude can do this with `gh api` on your yes.
+- [x] Say go for each release merge (R-FE, then R-BE), because each one deploys.
 
 ## PR 1: CI on every PR
 
