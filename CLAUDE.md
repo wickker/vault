@@ -62,7 +62,7 @@ Prove each backend change with the `verify` skill in `.claude/skills/verify/SKIL
 
 - `README.md` is for people and points at the source files. Don't copy endpoints, env vars or the file tree into it. Link the file that owns them.
 - `.github/scripts/check-docs.sh` runs on every PR. Run it locally before you push. When it names a doc, update that doc in the same PR. Add `Docs: none, <reason>` to the PR description only when the doc is still correct.
-- When a change makes a verify journey pass or fail differently, update the matching feature file and the "Known baseline" in `SKILL.md` in the same PR.
+- When a change makes a verify journey pass or fail differently, replace the old result in the matching feature file and in the "Known baseline" in `SKILL.md`, in the same PR.
 - At the end of each phase of a multi-PR plan, run `/maintain-verification-skill` and land its fixes as their own PR.
 
 ## Plans and design files
