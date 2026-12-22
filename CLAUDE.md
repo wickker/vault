@@ -72,4 +72,4 @@ Vault is one system in two repos: this one and `../vaultfrontend`. Each repo's `
 - Plans are Markdown in `docs/plans/`, committed. A plan that touches only the frontend goes in `vaultfrontend/docs/plans/`. A plan that touches the backend, alone or with the frontend, goes in `vault/docs/plans/`. `.gitignore` keeps every file but `.md` out of `docs/`.
 - A plan's HTML lives in Brain, not in either repo: `../../../Wiki/Personal/Projects/Vault/` from the repo root. `<plan>` below is the plan's file name without `.md`.
   - `<plan>-explainer.html`: the architecture, a sequence diagram per flow, and a summary and diagram of the database changes. No UI screens.
-  - `<plan>-hifis.html`: every new or changed screen at 390x844, drawn with the app's own tokens, with its empty, filled, error, loading and success states. New screens keep the app's existing standards (for example, input errors sit in a fixed-height slot, so they never shift the layout).
+  - `<plan>-hifis.html`: the screens, drawn by the `plan-hifis` skill. Always include 390x844. Field messages sit in fixed-height slots, so an error never shifts the layout.
