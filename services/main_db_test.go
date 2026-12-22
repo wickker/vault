@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"sort"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -88,12 +87,6 @@ func applySchemas(ctx context.Context, dbURL string) error {
 	if err != nil || len(files) == 0 {
 		return fmt.Errorf("no schema files found: %v", err)
 	}
-	sort.Slice(files, func(i, j int) bool {
-		if len(files[i]) != len(files[j]) {
-			return len(files[i]) < len(files[j])
-		}
-		return files[i] < files[j]
-	})
 	for _, f := range files {
 		sql, err := os.ReadFile(f)
 		if err != nil {

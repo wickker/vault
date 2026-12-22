@@ -13,7 +13,7 @@ The Go REST API behind Vault, a personal password and secrets manager.
 
 - `openapi/openapi.yaml`: the API contract. `main.go` prefixes every path with `/protected` at runtime, so the spec leaves the prefix out.
 - `services/`: one file per resource, such as `categories.go`, `items.go` and `records.go`. `VaultService` and its `caller` helper are in `service.go`, and the pgtype helpers are in `pgtypes.go`. `VaultService` implements `openapi.StrictServerInterface`.
-- `db/schemas/`: migrations `vN.sql`, applied in order by hand with `psql`. Add a new `vN.sql` and don't edit old ones.
+- `db/schemas/`: migrations `vNN.sql`, applied in order by hand with `psql`. Add the next number with two digits, such as `v07.sql`, because `psql` loops and sqlc read the files in name order. Don't edit old ones.
 - `db/queries/`: sqlc query files. `db/sqlc/` is generated.
 - `middleware/`: CORS, request ID and Clerk auth.
 - `reqctx/`: the only owner of the context keys for the user, the request ID and the request logger. Middleware writes through it and services read through it. Never use a string context key.
@@ -50,7 +50,7 @@ Then run `go build ./...` to check the services still satisfy the interface.
 
 - `make test-db` starts a throwaway `postgres:17` container, runs `go test ./...` against it and stops the container. It needs Docker.
 - To use your own server, set `TEST_DATABASE_URL` to a local Postgres URL, such as `postgres://postgres:pw@localhost:5432/postgres?sslmode=disable`. `TestMain` refuses any host but `localhost`, `127.0.0.1` or `::1`. Never point it at Neon or at `.env`'s `DATABASE_URL`.
-- `TestMain` applies `db/schemas/v*.sql` to a template database. Each test copies it into its own database and drops it, so tests share no rows. A new `vN.sql` needs no test change.
+- `TestMain` applies `db/schemas/v*.sql` to a template database. Each test copies it into its own database and drops it, so tests share no rows. A new `vNN.sql` needs no test change.
 - Name a new database test `TestDB...` in a `*_db_test.go` file and call `newEnv(t)`. CI sets `TEST_DATABASE_URL` and fails if any test skips.
 - Call `VaultService` with `e.ctx(user)`. Assert the status and body a client sees, and the rows left behind. Never assert SQL text.
 

@@ -36,7 +36,7 @@ This README covers setup and the everyday commands. The facts themselves live in
 3. Apply every migration, in order:
 
    ```bash
-   for f in db/schemas/v*.sql; do psql "$DATABASE_URL" -f "$f"; done
+   for f in db/schemas/v*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" || break; done
    ```
 
 ## Run
