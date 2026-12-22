@@ -9,11 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// visit is the Visit*Response method every generated response object has.
 type visit func(http.ResponseWriter) error
 
-// fakeDB stands in for the pgx pool. Its first okQueries QueryRow calls
-// succeed and the rest fail with failErr, or a generic error when that is nil.
 type fakeDB struct {
 	userID    string
 	okQueries int

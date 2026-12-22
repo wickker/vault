@@ -6,7 +6,6 @@ import (
 	"vault/openapi"
 )
 
-// (GET /records)
 func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.GetRecordsByItemRequestObject) (openapi.GetRecordsByItemResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -51,7 +50,6 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 	}, nil
 }
 
-// (POST /records)
 func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateRecordRequestObject) (openapi.CreateRecordResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -89,7 +87,6 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 	}, nil
 }
 
-// (DELETE /records/{recordId})
 func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteRecordRequestObject) (openapi.DeleteRecordResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -111,7 +108,6 @@ func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteR
 	return openapi.DeleteRecord204Response{}, nil
 }
 
-// (PUT /records/{recordId})
 func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateRecordRequestObject) (openapi.UpdateRecordResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {

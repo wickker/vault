@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# One end-to-end pass through the real binary, real Clerk tokens and real Postgres,
-# the way the frontend uses the API in one session. The business rules behind each
-# step are proved by services/*_db_test.go (`make test-db`). This journey proves the
-# wiring: Clerk auth, the OpenAPI validator, the error bodies, the request ID, the
-# logger, and the SQL that the real binary runs. It exits non-zero on any wrong status
-# or body.
 source "$(dirname "$0")/../lib.sh"
 S="$(dirname "$0")/.."
 EV="$(evidence_dir)"; OUT="$EV/smoke.txt"; : > "$OUT"
@@ -16,7 +10,6 @@ check() {
   if [[ "$2" == "$3" ]]; then log "  ok: $1"; else log "  FAIL: $1 (got '$2', want '$3')"; fail=1; fi
 }
 
-# expect <status> <step> <who> METHOD PATH [JSON]: asserts the status, sets LAST to the body.
 expect() {
   local want="$1" step="$2" r; shift 2
   r="$("$S/api.sh" "$@")"; log "[$step] $(tr a-z A-Z <<<"$1") $3 $4 -> $(cut -c1-140 <<<"$r")"
@@ -25,7 +18,6 @@ expect() {
 }
 field() { jq -r "$1" <<<"$LAST"; }
 
-# Every opaque string the journey sends goes into one file, so the end can search server.log for each.
 SENT="$STATE/smoke-sent.txt"; : > "$SENT"
 opaque() { local v; v="$(b64 "$1")"; echo "$v" >> "$SENT"; echo "$v"; }
 
@@ -58,7 +50,6 @@ check "user_keys row holds the sent bytes (hex of salt, password copy, recovery 
 expect 200 read-bundle a good GET /keys
 check "has_verifier" "$(field .has_verifier)" false
 VERIFIER="$(opaque 32)"
-# The server keeps only SHA-256(verifier). Neither form of the hash may reach the log.
 sha() { openssl base64 -d -A <<<"$VERIFIER" | openssl dgst -sha256 -binary; }
 { sha | openssl base64 -A; echo; sha | xxd -p | tr -d '\n'; echo; } >> "$SENT"
 expect 204 set-verifier a good PUT /keys/verifier "{\"verifier\":\"$VERIFIER\"}"
@@ -90,7 +81,6 @@ check "version 2 item passes any search phrase" "$(jq -r --argjson i "$ITEM" '.[
 expect 200 read-records a good GET "/records?itemId=$ITEM"
 check "item name and record" "$(field '[.name, .records[0].name, .records[0].value] | join("|")')" "$ITEM_NAME|$REC_NAME|$REC_VALUE"
 
-# A version 2 record can sit under a version 1 item, and a version 1 record reads back as stored.
 V1_ITEM="$(psql_row "insert into items (name, clerk_user_id, category_id, enc_version) values ('plain-item-verify', '$A_ID', $CAT, 1) returning id" | head -1)"
 echo legacy-stored-verify >> "$SENT"
 psql_row "insert into records (name, value, item_id, enc_version) values ('password', 'legacy-stored-verify', $V1_ITEM, 1)" >/dev/null
@@ -133,7 +123,6 @@ expect 400 verifier-31-bytes a good PUT /keys/verifier "{\"verifier\":\"$(opaque
 check "body" "$LAST" "$INVALID"
 expect 400 verifier-extra-field a good PUT /keys/verifier "{\"verifier\":\"$VERIFIER\",\"x\":1}"
 check "body" "$LAST" "$INVALID"
-# B has no bundle yet, so B's rejected posts must leave it with none, and A's bundle stays out of its reach.
 expect 400 bundle-has-verifier-field b good POST /keys "$(jq -c '.has_verifier=true' <<<"$BUNDLE")"
 check "body" "$LAST" "$INVALID"
 expect 400 bundle-version-2 b good POST /keys "$(jq -c '.version=2' <<<"$BUNDLE")"

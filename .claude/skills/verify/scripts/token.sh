@@ -85,7 +85,6 @@ bapi_token() {
 
 JWT_TTL=50
 
-# Reuse a user+variant's JWT for JWT_TTL seconds; mint a new one after that.
 cached_token() {
   local u="$1" v="$2" cache="$STATE/clerk/jwt-$1-$2" minted jwt now
   now="$(date +%s)"

@@ -7,7 +7,6 @@ import (
 	"vault/openapi"
 )
 
-// (GET /items)
 func (v *VaultService) GetItems(ctx context.Context, request openapi.GetItemsRequestObject) (openapi.GetItemsResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -16,9 +15,9 @@ func (v *VaultService) GetItems(ctx context.Context, request openapi.GetItemsReq
 
 	items, err := v.queries.ListItemsByUser(ctx, sqlc.ListItemsByUserParams{
 		ClerkUserID: userID,
-		Name:        pgLikeText(request.Params.SearchPhrase),
+		Name:        containsPattern(request.Params.SearchPhrase),
 		OrderBy:     string(request.Params.OrderBy),
-		CategoryID:  pgInt4(request.Params.CategoryId),
+		CategoryID:  nullIfZeroInt4(request.Params.CategoryId),
 	})
 	if err != nil {
 		logger.Err(err).Msg("Unable to list items.")
@@ -39,7 +38,6 @@ func (v *VaultService) GetItems(ctx context.Context, request openapi.GetItemsReq
 	return result, nil
 }
 
-// (POST /items)
 func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateItemRequestObject) (openapi.CreateItemResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -74,7 +72,6 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 	}, nil
 }
 
-// (DELETE /items/{itemId})
 func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteItemRequestObject) (openapi.DeleteItemResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -119,7 +116,6 @@ func (v *VaultService) DeleteItem(ctx context.Context, request openapi.DeleteIte
 	return openapi.DeleteItem204Response{}, nil
 }
 
-// (PUT /items/{itemId})
 func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateItemRequestObject) (openapi.UpdateItemResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {

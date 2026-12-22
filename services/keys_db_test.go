@@ -61,7 +61,6 @@ func (e *env) setVerifier(t *testing.T, user string, verifier []byte) result {
 	return render(t, r.VisitSetKeyVerifierResponse, err)
 }
 
-// keyRow is the stored bundle, read straight from the table.
 type keyRow struct {
 	Params                                 string
 	Salt, Password, Recovery, VerifierHash []byte
@@ -94,7 +93,6 @@ func sameBundle(t *testing.T, res result, sent openapi.CreateKeysRequest, hasVer
 	}
 }
 
-// A bundle is created once, read back as sent, and stored as the bytes sent.
 func TestDBKeyBundleCreateReadAndStoreAsSent(t *testing.T) {
 	e := newEnv(t)
 	e.getKeys(t, userA).expect(t, 404, "not found")
@@ -111,7 +109,6 @@ func TestDBKeyBundleCreateReadAndStoreAsSent(t *testing.T) {
 	}
 	sameBundle(t, e.getKeys(t, userA), sent, false)
 
-	// A second create, with other bytes or a verifier, is refused and changes nothing.
 	e.createKeys(t, userA, newBundle(nil)).expect(t, 409, "key bundle already exists")
 	e.createKeys(t, userA, newBundle(randomBytes(32))).expect(t, 409, "key bundle already exists")
 	if !reflect.DeepEqual(e.keyRow(t, userA), row) {
@@ -120,8 +117,6 @@ func TestDBKeyBundleCreateReadAndStoreAsSent(t *testing.T) {
 	sameBundle(t, e.getKeys(t, userA), sent, false)
 }
 
-// Each user has their own bundle. B gets 404 until B creates one, and B's calls
-// never touch A's.
 func TestDBKeyBundlesArePerUser(t *testing.T) {
 	e := newEnv(t)
 	a := newBundle(randomBytes(32))
@@ -144,8 +139,6 @@ func TestDBKeyBundlesArePerUser(t *testing.T) {
 	}
 }
 
-// Replacing the password copy swaps the salt, parameters and password copy,
-// and keeps the recovery copy.
 func TestDBReplacePasswordKeepsTheRecoveryCopy(t *testing.T) {
 	e := newEnv(t)
 	verifier := randomBytes(32)
@@ -170,7 +163,6 @@ func TestDBReplacePasswordKeepsTheRecoveryCopy(t *testing.T) {
 	}
 }
 
-// Once a bundle has a verifier, replacing the password copy needs the same one.
 func TestDBVerifierGatesPasswordReplacement(t *testing.T) {
 	e := newEnv(t)
 	verifier := randomBytes(32)
@@ -199,7 +191,6 @@ func TestDBVerifierGatesPasswordReplacement(t *testing.T) {
 		})
 	}
 
-	// B has no verifier, and B's calls with A's verifier do not reach A's row.
 	e.replacePassword(t, userB, newPasswordUpdate(verifier)).expect(t, 200, "")
 	if !reflect.DeepEqual(e.keyRow(t, userA), stored) {
 		t.Error("B's call changed A's bundle")
@@ -220,8 +211,6 @@ func TestDBVerifierGatesPasswordReplacement(t *testing.T) {
 	}
 }
 
-// A bundle with no verifier is open until the first verifier lands. The first
-// one wins, the same one again is fine, and a different one gets 409.
 func TestDBVerifierBackfillFirstWriteWins(t *testing.T) {
 	e := newEnv(t)
 	e.createKeys(t, userA, newBundle(nil)).expect(t, 201, "")
@@ -250,7 +239,6 @@ func TestDBVerifierBackfillFirstWriteWins(t *testing.T) {
 	e.replacePassword(t, userA, newPasswordUpdate(first)).expect(t, 200, "")
 }
 
-// A password replacement can carry the first verifier for a bundle that has none.
 func TestDBPasswordReplacementCanSetTheFirstVerifier(t *testing.T) {
 	e := newEnv(t)
 	e.createKeys(t, userA, newBundle(nil)).expect(t, 201, "")

@@ -62,7 +62,6 @@ func main() {
 		Handler: router,
 	}
 
-	// initializing the server in a goroutine so that it does not block graceful shutdown
 	go func() {
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal().Err(err).Msg("Unable to initialise server.")
@@ -108,7 +107,6 @@ func gracefulShutdown(server *http.Server) {
 	<-channel
 	log.Info().Msg("Shutting down server.")
 
-	// the context is used to inform the server it has 10 seconds to finish the request it is currently handling
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 

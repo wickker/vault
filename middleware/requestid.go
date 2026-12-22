@@ -10,8 +10,6 @@ import (
 	"vault/reqctx"
 )
 
-// isCanonicalUUID accepts only the hyphenated 36-character form, so a client
-// cannot put free text into the logs through the request ID.
 func isCanonicalUUID(s string) bool {
 	u, err := uuid.Parse(s)
 	return err == nil && len(s) == 36 && strings.EqualFold(u.String(), s)

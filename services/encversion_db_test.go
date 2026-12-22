@@ -8,16 +8,14 @@ import (
 	"vault/openapi"
 )
 
-// The browser sends ciphertext. The server stores each name and value exactly
-// as sent, and returns it unchanged.
 func TestDBVersionTwoBytesAreStoredAsSent(t *testing.T) {
 	e := newEnv(t)
 	sent := []string{
 		base64.StdEncoding.EncodeToString(randomBytes(48)),
-		base64.StdEncoding.EncodeToString([]byte{0xfb, 0xff, 0xbf}), // "+/+/" in the alphabet
+		base64.StdEncoding.EncodeToString([]byte{0xfb, 0xff, 0xbf}),
 		"  padded, with 'quotes' and a \"double\" one\n",
 		"unicode: ü ✓ 🔑",
-		strings.Repeat("long", 200), // over the 255 limit that applies to version 1
+		strings.Repeat("long", 200),
 	}
 	cat := e.mustCategory(t, userA, sent[0])
 	item := e.mustItem(t, userA, sent[1], cat)
@@ -65,8 +63,6 @@ func TestDBVersionTwoBytesAreStoredAsSent(t *testing.T) {
 	}
 }
 
-// A write with version 1, or with no version, gets 409 for every user and
-// changes nothing. The check runs before any lookup.
 func TestDBVersionOneWritesGet409AndChangeNothing(t *testing.T) {
 	e := newEnv(t)
 	cat := e.mustCategory(t, userA, "orig-cat")
@@ -86,7 +82,6 @@ func TestDBVersionOneWritesGet409AndChangeNothing(t *testing.T) {
 		{"create record", func(u string, v *openapi.EncVersion) result { return e.createRecord(t, u, item, "new", "new", v) }},
 		{"update record", func(u string, v *openapi.EncVersion) result { return e.updateRecord(t, u, record, "new", "new", v) }},
 	}
-	// userA owns the rows and has a key bundle. userB has neither.
 	for _, user := range []string{userA, userB} {
 		for _, w := range writes {
 			for name, v := range map[string]*openapi.EncVersion{"version 1": &v1, "no version": nil} {
@@ -115,8 +110,6 @@ func TestDBVersionOneWritesGet409AndChangeNothing(t *testing.T) {
 	e.createCategory(t, userA, "version 2 works", &v2).expect(t, 201, "")
 }
 
-// Rows from before the redesign read back as stored. A version 2 update moves
-// one to version 2. Search matches version 1 names and always returns version 2.
 func TestDBVersionOneRowsReadAsStored(t *testing.T) {
 	e := newEnv(t)
 	e.exec(t, "INSERT INTO categories (name, color, clerk_user_id, enc_version) VALUES ('Legacy cat', '#abc', $1, 1)", userA)

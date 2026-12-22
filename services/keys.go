@@ -9,7 +9,6 @@ import (
 	"vault/openapi"
 )
 
-// (GET /keys)
 func (v *VaultService) GetKeys(ctx context.Context, _ openapi.GetKeysRequestObject) (openapi.GetKeysResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -33,7 +32,6 @@ func (v *VaultService) GetKeys(ctx context.Context, _ openapi.GetKeysRequestObje
 	return openapi.GetKeys200JSONResponse(bundle), nil
 }
 
-// (POST /keys)
 func (v *VaultService) CreateKeys(ctx context.Context, request openapi.CreateKeysRequestObject) (openapi.CreateKeysResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -68,7 +66,6 @@ func (v *VaultService) CreateKeys(ctx context.Context, request openapi.CreateKey
 	return openapi.CreateKeys201JSONResponse(bundle), nil
 }
 
-// (PUT /keys/password)
 func (v *VaultService) UpdatePasswordKey(ctx context.Context, request openapi.UpdatePasswordKeyRequestObject) (openapi.UpdatePasswordKeyResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -109,7 +106,6 @@ func (v *VaultService) UpdatePasswordKey(ctx context.Context, request openapi.Up
 	return openapi.UpdatePasswordKey200JSONResponse(bundle), nil
 }
 
-// (PUT /keys/verifier)
 func (v *VaultService) SetKeyVerifier(ctx context.Context, request openapi.SetKeyVerifierRequestObject) (openapi.SetKeyVerifierResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {

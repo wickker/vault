@@ -71,7 +71,6 @@ func TestAuthRejectionHidesClerkError(t *testing.T) {
 	}
 }
 
-// fakeClerk serves a key set and counts how often the server fetched it.
 type fakeClerk struct {
 	mu      sync.Mutex
 	keys    []*clerk.JSONWebKey
@@ -80,7 +79,7 @@ type fakeClerk struct {
 	fetches int
 }
 
-func (f *fakeClerk) fetch(context.Context) (*clerk.JSONWebKeySet, error) {
+func (f *fakeClerk) fetch(ctx context.Context) (*clerk.JSONWebKeySet, error) {
 	f.mu.Lock()
 	f.fetches++
 	keys, err, hold := slices.Clone(f.keys), f.err, f.hold
@@ -88,13 +87,15 @@ func (f *fakeClerk) fetch(context.Context) (*clerk.JSONWebKeySet, error) {
 	if hold != nil {
 		<-hold
 	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if err != nil {
 		return nil, err
 	}
 	return &clerk.JSONWebKeySet{Keys: keys}, nil
 }
 
-// holdFetches makes each fetch wait until release is closed, like a hanging Clerk.
 func (f *fakeClerk) holdFetches(release chan struct{}) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -136,7 +137,6 @@ func (c *fakeClock) advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
-// signingKey stands in for one of Clerk's RS256 signing keys.
 type signingKey struct {
 	kid  string
 	priv *rsa.PrivateKey
@@ -155,7 +155,6 @@ func (k signingKey) public() *clerk.JSONWebKey {
 	return &clerk.JSONWebKey{Key: &k.priv.PublicKey, KeyID: k.kid, Algorithm: "RS256"}
 }
 
-// token signs a session JWT shaped like Clerk's, with the given kid header.
 func (k signingKey) token(t *testing.T, kid, sub, azp string, exp time.Time) string {
 	t.Helper()
 	enc := func(v any) string {
@@ -195,13 +194,12 @@ type authHarness struct {
 	router *gin.Engine
 }
 
-// newAuthHarness serves one route behind the auth middleware. The route
-// answers with the user ID that auth stored.
 func newAuthHarness(t *testing.T, keys ...*clerk.JSONWebKey) *authHarness {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	h := &authHarness{clerk: &fakeClerk{keys: keys}, clock: &fakeClock{t: time.Unix(1_800_000_000, 0)}}
 	h.router = gin.New()
+	h.router.ContextWithFallback = true
 	h.router.Use(authWithKeys(origin, &keyCache{fetch: h.clerk.fetch, now: h.clock.now}))
 	h.router.GET("/", func(c *gin.Context) {
 		id, ok := reqctx.UserID(c.Request.Context())
@@ -268,6 +266,31 @@ func TestAuthConcurrentFirstRequestsShareOneFetch(t *testing.T) {
 	if got := h.clerk.fetchCount(); got != 1 {
 		t.Errorf("Clerk key fetches = %d, want 1", got)
 	}
+}
+
+func TestAuthKeyFetchSurvivesItsCallerHangingUp(t *testing.T) {
+	k1 := newSigningKey(t, "kid_1")
+	h := newAuthHarness(t, k1.public())
+	release := make(chan struct{})
+	h.clerk.holdFetches(release)
+
+	ctx, hangUp := context.WithCancel(context.Background())
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+k1.good(t, "user_a"))
+	callerDone := make(chan struct{})
+	go func() {
+		defer close(callerDone)
+		h.router.ServeHTTP(httptest.NewRecorder(), req)
+	}()
+	for h.clerk.fetchCount() < 1 {
+		time.Sleep(time.Millisecond)
+	}
+
+	hangUp()
+	close(release)
+	<-callerDone
+
+	h.expect(t, k1.good(t, "user_b"), 200, "user_b", 1)
 }
 
 func TestAuthUnknownKidRefetchesOncePerWindow(t *testing.T) {
@@ -339,7 +362,6 @@ func TestAuthRejectsTokensTheCachedKeyDoesNotAccept(t *testing.T) {
 	}
 }
 
-// A key Clerk removes stops working within the hour, even if no token with a new kid ever arrives.
 func TestAuthDropsARemovedKeyAfterMaxAge(t *testing.T) {
 	k1, k2 := newSigningKey(t, "kid_1"), newSigningKey(t, "kid_2")
 	h := newAuthHarness(t, k1.public())
@@ -354,8 +376,6 @@ func TestAuthDropsARemovedKeyAfterMaxAge(t *testing.T) {
 	h.expect(t, k2.good(t, "user_a"), 200, "user_a", 2)
 }
 
-// When the set is stale and Clerk is down, the cached keys keep working, and
-// Clerk is still asked at most once per keyRefetchInterval.
 func TestAuthStaleKeysServeWhileClerkIsDown(t *testing.T) {
 	k1 := newSigningKey(t, "kid_1")
 	h := newAuthHarness(t, k1.public())
@@ -374,7 +394,6 @@ func TestAuthStaleKeysServeWhileClerkIsDown(t *testing.T) {
 	h.expect(t, k1.good(t, "user_a"), 200, "user_a", 3)
 }
 
-// While an hourly refresh hangs, requests with a cached kid don't wait for it.
 func TestAuthStaleKeyDoesNotWaitForAHangingRefresh(t *testing.T) {
 	k1 := newSigningKey(t, "kid_1")
 	h := newAuthHarness(t, k1.public())
@@ -424,8 +443,6 @@ func TestLoggedKidIsCapped(t *testing.T) {
 	}
 }
 
-// Requests with unknown kids that queued behind a slow fetch don't each start
-// another fetch once it ends: the 5 s window runs from when the fetch finished.
 func TestAuthQueuedUnknownKidsShareOneSlowFetch(t *testing.T) {
 	k1 := newSigningKey(t, "kid_1")
 	h := newAuthHarness(t, k1.public())
@@ -448,9 +465,9 @@ func TestAuthQueuedUnknownKidsShareOneSlowFetch(t *testing.T) {
 	for h.clerk.fetchCount() < 2 {
 		time.Sleep(time.Millisecond)
 	}
-	time.Sleep(50 * time.Millisecond) // let the others queue on the fetch
+	time.Sleep(50 * time.Millisecond)
 
-	h.clock.advance(keyRefetchInterval) // the fetch took as long as the window
+	h.clock.advance(keyRefetchInterval)
 	close(release)
 	for range tokens {
 		if code := <-codes; code != 401 {

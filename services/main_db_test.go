@@ -22,10 +22,6 @@ import (
 	"vault/reqctx"
 )
 
-// The database tests need a real Postgres. TEST_DATABASE_URL names a server on
-// this machine, and `make test-db` starts one. TestMain applies db/schemas to a
-// template database once. Each test copies it, so tests never share rows. With
-// the variable unset, the database tests skip and the rest still run.
 var (
 	adminURL     string
 	adminPool    *pgxpool.Pool
@@ -43,7 +39,6 @@ func runWithDatabase(m *testing.M) int {
 	if _, err := url.Parse(adminURL); err != nil {
 		return fail("TEST_DATABASE_URL is not a URL: %v", err)
 	}
-	// The tests create and drop databases. Never let them near a hosted one.
 	// Check the hosts pgx will dial, fallbacks included, not the URL's own host,
 	// because pgx also reads a host query parameter.
 	cfg, err := pgxpool.ParseConfig(adminURL)
@@ -93,7 +88,6 @@ func applySchemas(ctx context.Context, dbURL string) error {
 	if err != nil || len(files) == 0 {
 		return fmt.Errorf("no schema files found: %v", err)
 	}
-	// v2 before v10: shorter names first, then by name.
 	sort.Slice(files, func(i, j int) bool {
 		if len(files[i]) != len(files[j]) {
 			return len(files[i]) < len(files[j])
@@ -127,7 +121,6 @@ func randomBytes(n int) []byte {
 	return b
 }
 
-// env is one test's service, its own database copy, and the log it wrote.
 type env struct {
 	svc  *VaultService
 	pool *pgxpool.Pool
@@ -165,13 +158,11 @@ func newEnv(t *testing.T) *env {
 	return &env{svc: NewVaultService(sqlc.New(pool), pool), pool: pool}
 }
 
-// ctx is a request context for a signed-in user. Clerk is not involved.
 func (e *env) ctx(user string) context.Context {
 	ctx := reqctx.WithLogger(context.Background(), zerolog.New(&e.logs))
 	return reqctx.WithUserID(ctx, user)
 }
 
-// result is what a client gets back: the status and the body.
 type result struct {
 	code int
 	body []byte
@@ -203,7 +194,6 @@ func (r result) message(t *testing.T) string {
 	return body.Message
 }
 
-// expect fails unless the response has this status and, for an error, this message.
 func (r result) expect(t *testing.T, code int, message string) {
 	t.Helper()
 	if r.code != code {
@@ -215,8 +205,6 @@ func (r result) expect(t *testing.T, code int, message string) {
 		}
 	}
 }
-
-// Reads that bypass the API, for rows a client cannot see.
 
 func (e *env) queryOne(t *testing.T, sql string, args ...any) (v any) {
 	t.Helper()
@@ -253,13 +241,10 @@ func (e *env) exec(t *testing.T, sql string, args ...any) {
 	}
 }
 
-// softDeleted reports whether the row still exists with deleted_at set.
 func (e *env) softDeleted(t *testing.T, table string, id int32) bool {
 	t.Helper()
 	return e.queryOne(t, "SELECT deleted_at IS NOT NULL FROM "+table+" WHERE id = $1", id).(bool)
 }
-
-// Handler calls. Each returns what the client would see.
 
 func (e *env) getCategories(t *testing.T, user string) result {
 	t.Helper()
@@ -335,8 +320,6 @@ func (e *env) deleteRecord(t *testing.T, user string, id int32) result {
 	r, err := e.svc.DeleteRecord(e.ctx(user), openapi.DeleteRecordRequestObject{RecordId: id})
 	return render(t, r.VisitDeleteRecordResponse, err)
 }
-
-// Setup shortcuts. They fail the test unless the create succeeds.
 
 type created struct{ Id int32 }
 

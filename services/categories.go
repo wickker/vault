@@ -8,7 +8,6 @@ import (
 	"vault/openapi"
 )
 
-// (GET /categories)
 func (v *VaultService) GetCategories(ctx context.Context, _ openapi.GetCategoriesRequestObject) (openapi.GetCategoriesResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -34,7 +33,6 @@ func (v *VaultService) GetCategories(ctx context.Context, _ openapi.GetCategorie
 	return result, nil
 }
 
-// (POST /categories)
 func (v *VaultService) CreateCategory(ctx context.Context, request openapi.CreateCategoryRequestObject) (openapi.CreateCategoryResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -65,7 +63,6 @@ func (v *VaultService) CreateCategory(ctx context.Context, request openapi.Creat
 	}, nil
 }
 
-// (DELETE /categories/{categoryId})
 func (v *VaultService) DeleteCategory(ctx context.Context, request openapi.DeleteCategoryRequestObject) (openapi.DeleteCategoryResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {
@@ -104,7 +101,6 @@ func (v *VaultService) DeleteCategory(ctx context.Context, request openapi.Delet
 	return openapi.DeleteCategory204Response{}, nil
 }
 
-// (PUT /categories/{categoryId})
 func (v *VaultService) UpdateCategory(ctx context.Context, request openapi.UpdateCategoryRequestObject) (openapi.UpdateCategoryResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
 	if err != nil {

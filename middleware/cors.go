@@ -37,7 +37,6 @@ func Cors(envCfg config.EnvConfig) gin.HandlerFunc {
 		MaxAge: 12 * time.Hour,
 	}
 
-	// Outside dev, allow the same origin set Auth checks azp against.
 	corsCfg.AllowOriginFunc = parseOrigins(envCfg.FrontendOrigins).allows
 	if envCfg.IsDev() {
 		corsCfg.AllowOriginFunc = func(string) bool { return true }

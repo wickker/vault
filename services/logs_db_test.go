@@ -9,8 +9,6 @@ import (
 	"vault/openapi"
 )
 
-// Handlers that fail log with the user's ID and never log a value, a name or
-// key bytes that a client sent.
 func TestDBLogsCarryUserIDAndNeverTheSentValues(t *testing.T) {
 	e := newEnv(t)
 	cat := e.mustCategory(t, userA, "leak-cat")
@@ -21,7 +19,6 @@ func TestDBLogsCarryUserIDAndNeverTheSentValues(t *testing.T) {
 	bundle := newBundle(verifier)
 	e.createKeys(t, userA, bundle).expect(t, 201, "")
 
-	// Paths that log: not found, a category that still has items, a refused verifier.
 	e.updateRecord(t, userB, record, "leak-b-name", "leak-b-value", &v2).expect(t, 404, "")
 	e.createRecord(t, userB, item, "leak-b-name", "leak-b-value", &v2).expect(t, 404, "")
 	e.updateItem(t, userB, item, "leak-b-item", cat, &v2).expect(t, 404, "")

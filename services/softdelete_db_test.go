@@ -6,7 +6,6 @@ import (
 	"vault/openapi"
 )
 
-// A category with live items cannot be deleted. Once its items are deleted it can.
 func TestDBCategoryWithItemsCannotBeDeleted(t *testing.T) {
 	e := newEnv(t)
 	cat := e.mustCategory(t, userA, "cat")
@@ -31,8 +30,6 @@ func TestDBCategoryWithItemsCannotBeDeleted(t *testing.T) {
 	}
 }
 
-// Deletes keep the row and set deleted_at. A deleted row is gone from reads
-// and cannot be changed, deleted again, or used as a parent.
 func TestDBDeletesAreSoft(t *testing.T) {
 	e := newEnv(t)
 	emptyCat := e.mustCategory(t, userA, "empty-cat")
@@ -92,8 +89,6 @@ func TestDBDeletesAreSoft(t *testing.T) {
 	}
 }
 
-// Deleting an item soft-deletes its records in the same step and leaves other
-// items' records alone.
 func TestDBDeletingAnItemDeletesItsRecords(t *testing.T) {
 	e := newEnv(t)
 	cat := e.mustCategory(t, userA, "cat")

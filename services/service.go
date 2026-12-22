@@ -27,8 +27,6 @@ func NewVaultService(queries *sqlc.Queries, dbPool *pgxpool.Pool) *VaultService 
 	}
 }
 
-// caller returns the signed-in user's ID and a logger that carries it. The
-// error means there is no user ID, and the handler answers 401.
 func (v *VaultService) caller(ctx context.Context) (string, zerolog.Logger, error) {
 	logger := reqctx.Logger(ctx)
 	userID, ok := reqctx.UserID(ctx)

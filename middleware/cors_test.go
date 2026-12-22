@@ -25,8 +25,6 @@ func preflight(t *testing.T, frontendOrigins, origin string) string {
 	return w.Header().Get("Access-Control-Allow-Origin")
 }
 
-// FRONTEND_ORIGINS values that auth accepts must not crash CORS at startup,
-// and CORS must allow exactly the origins auth allows.
 func TestCorsAllowsTheOriginsAuthAllows(t *testing.T) {
 	tests := []struct {
 		name            string

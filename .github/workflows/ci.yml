@@ -78,7 +78,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      # Pinned to the version in the db/sqlc/*.go headers.
       - uses: sqlc-dev/setup-sqlc@v4
         with:
           sqlc-version: "1.28.0"

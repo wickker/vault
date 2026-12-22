@@ -116,8 +116,6 @@ func TestUnknownRouteReturnsOpenAPIError(t *testing.T) {
 	}
 }
 
-// A strict handler receives the *gin.Context as its context.Context. This
-// drives that path through the real router setup.
 func TestHandlersReadTypedContextValuesThroughGin(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

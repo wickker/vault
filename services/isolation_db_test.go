@@ -6,8 +6,6 @@ import (
 	"vault/openapi"
 )
 
-// User B holds the IDs of user A's rows. Every call that names one gets the
-// same 404 as an ID that does not exist, and A's data stays as it was.
 func TestDBOtherUsersRowsAreNotFound(t *testing.T) {
 	e := newEnv(t)
 	aCat := e.mustCategory(t, userA, "a-cat")
@@ -63,8 +61,6 @@ func TestDBOtherUsersRowsAreNotFound(t *testing.T) {
 	}
 }
 
-// Lists hold only the caller's rows, including when the filter names another
-// user's category.
 func TestDBListsHoldOnlyTheCallersRows(t *testing.T) {
 	e := newEnv(t)
 	aCat := e.mustCategory(t, userA, "a-cat")

@@ -4,7 +4,6 @@ server:
 models:
 	go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen --config=openapi/modelsconfig.yaml openapi/openapi.yaml
 
-# Runs go test against a throwaway postgres:17 container on a free local port.
 test-db:
 	@set -eu; \
 	name=vault-test-db-$$(date +%s); \
