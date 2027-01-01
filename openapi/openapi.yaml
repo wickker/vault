@@ -363,6 +363,10 @@ paths:
                   format: int32
                 enc_version:
                   $ref: "#/components/schemas/EncVersion"
+                record_type_id:
+                  type: integer
+                  format: int32
+                  nullable: true
               required:
                 - name
                 - value
@@ -436,6 +440,11 @@ paths:
                   minLength: 1
                 enc_version:
                   $ref: "#/components/schemas/EncVersion"
+                record_type_id:
+                  description: A number sets the type, null clears it, and a missing field leaves it as it is.
+                  type: integer
+                  format: int32
+                  nullable: true
               required:
                 - name
                 - value
@@ -470,7 +479,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/RecordType"
+                  $ref: "#/components/schemas/RecordTypeWithCount"
         4XX:
           description: Error
           content:
@@ -775,6 +784,7 @@ components:
         - name
         - value
         - enc_version
+        - record_type
       properties:
         id:
           type: integer
@@ -785,6 +795,11 @@ components:
           type: string
         enc_version:
           $ref: "#/components/schemas/EncVersion"
+        record_type:
+          description: The record's custom type, even after it was deleted, or null for a built-in type.
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/RecordType"
 
     RecordType:
       type: object
@@ -803,6 +818,18 @@ components:
           type: boolean
         enc_version:
           $ref: "#/components/schemas/EncVersion"
+
+    RecordTypeWithCount:
+      allOf:
+        - $ref: "#/components/schemas/RecordType"
+        - type: object
+          required:
+            - record_count
+          properties:
+            record_count:
+              description: Live records in live items that use the type.
+              type: integer
+              format: int32
 
     EncVersion:
       description: >-

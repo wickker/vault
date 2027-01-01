@@ -21,11 +21,12 @@ func (v *VaultService) GetRecordTypes(ctx context.Context, _ openapi.GetRecordTy
 
 	result := openapi.GetRecordTypes200JSONResponse{}
 	for _, recordType := range recordTypes {
-		result = append(result, openapi.RecordType{
-			Id:         recordType.ID,
-			Name:       recordType.Name,
-			IsHidden:   recordType.IsHidden,
-			EncVersion: openapi.EncVersion(recordType.EncVersion),
+		result = append(result, openapi.RecordTypeWithCount{
+			Id:          recordType.ID,
+			Name:        recordType.Name,
+			IsHidden:    recordType.IsHidden,
+			EncVersion:  openapi.EncVersion(recordType.EncVersion),
+			RecordCount: recordType.RecordCount,
 		})
 	}
 

@@ -114,12 +114,43 @@ check "body" "$LAST" "$NOT_FOUND"
 expect 404 b-deletes-record-type b good DELETE "/record-types/$TYPE"
 check "body" "$LAST" "$NOT_FOUND"
 check "A's record type row after B" "$(type_row)" "$NEW_TYPE_NAME|false|2|false"
+log "== a record with a type: send it, leave it out, send null (A)"
+TYPE_READ="$TYPE|$NEW_TYPE_NAME|false|2"
+record_type() { field "$1.record_type | if . == null then \"null\" else [.id, .name, .is_hidden, .enc_version] | join(\"|\") end"; }
+# typed_body VALUE [extra fields, as a jq object that can use $i, the item, and $t, the type]
+typed_body() { jq -cn --arg n "$REC_NAME" --arg v "$1" --argjson i "${TYPED_ITEM:-0}" --argjson t "$TYPE" "{name:\$n,value:\$v,enc_version:2} + ${2:-null}"; }
+stored_type() { psql_row "select coalesce(record_type_id::text,'null') from records where id=$TYPED_REC"; }
+expect 201 create-typed-item a good POST /items "$(jq -cn --arg n "$(opaque 300)" --argjson c "$CAT" '{name:$n,category_id:$c,enc_version:2}')"
+TYPED_ITEM="$(field .id)"
+expect 201 create-typed-record a good POST /records "$(typed_body "$(opaque 64)" '{item_id:$i,record_type_id:$t}')"
+TYPED_REC="$(field .id)"; check "record_type is the type" "$(record_type '')" "$TYPE_READ"
+VALUE_ONLY="$(opaque 64)"
+expect 200 edit-value-only a good PUT "/records/$TYPED_REC" "$(typed_body "$VALUE_ONLY")"
+check "record_type is still the type" "$(record_type '')" "$TYPE_READ"
+check "value and record_type_id in the database" "$(psql_row "select value||'|'||record_type_id from records where id=$TYPED_REC")" "$VALUE_ONLY|$TYPE"
+expect 200 send-null-type a good PUT "/records/$TYPED_REC" "$(typed_body "$(opaque 64)" '{record_type_id:null}')"
+check "record_type is null" "$(record_type '')" null
+check "record_type_id in the database" "$(stored_type)" null
+expect 200 send-type-again a good PUT "/records/$TYPED_REC" "$(typed_body "$(opaque 64)" '{record_type_id:$t}')"
+expect 200 read-typed-record a good GET "/records?itemId=$TYPED_ITEM"
+check "record_type on read" "$(record_type '.records[0]')" "$TYPE_READ"
+expect 200 count-record-types a good GET /record-types
+check "record_count" "$(field '.[0].record_count')" 1
+FK="$(psql_row "delete from record_types where id=$TYPE" 2>&1 || true)"; log "[hard-delete-used-type] $(head -1 <<<"$FK")"
+check "the foreign key refuses a hard delete of a used type" "$(grep -c 'violates foreign key constraint' <<<"$FK" || true)" 1
+
 expect 204 delete-record-type a good DELETE "/record-types/$TYPE"
 check "deleted_at set on the record type" "$(type_row)" "$NEW_TYPE_NAME|false|2|true"
 expect 404 delete-record-type-again a good DELETE "/record-types/$TYPE"
 check "body" "$LAST" "$NOT_FOUND"
 expect 200 list-record-types-after-delete a good GET /record-types
 check "record types after the delete" "$LAST" '[]'
+expect 200 edit-record-with-deleted-type a good PUT "/records/$TYPED_REC" "$(typed_body "$(opaque 64)" '{record_type_id:$t}')"
+check "record_type is the deleted type" "$(record_type '')" "$TYPE_READ"
+expect 404 new-record-with-deleted-type a good POST /records "$(typed_body "$(opaque 64)" '{item_id:$i,record_type_id:$t}')"
+check "body" "$LAST" "$NOT_FOUND"
+check "records in the item" "$(psql_row "select count(*) from records where item_id=$TYPED_ITEM")" 1
+expect 204 delete-typed-item a good DELETE "/items/$TYPED_ITEM"
 
 log "== user B, with a real token of its own, cannot reach A's data"
 expect 404 b-reads-records b good GET "/records?itemId=$ITEM"
