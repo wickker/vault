@@ -40,6 +40,7 @@ func TestDBDeletesAreSoft(t *testing.T) {
 	liveItem := e.mustItem(t, userA, "live-item", cat)
 	keptRecord := e.mustRecord(t, userA, liveItem, "kept", "1")
 	deletedRecord := e.mustRecord(t, userA, liveItem, "deleted", "2")
+	recordType := e.mustRecordType(t, userA, "type")
 
 	e.deleteRecord(t, userA, record).expect(t, 204, "")
 	e.deleteRecord(t, userA, deletedRecord).expect(t, 204, "")
@@ -51,11 +52,12 @@ func TestDBDeletesAreSoft(t *testing.T) {
 		t.Errorf("live item's records after one delete = %+v, want only the kept one", live.Records)
 	}
 	e.deleteCategory(t, userA, emptyCat).expect(t, 204, "")
+	e.deleteRecordType(t, userA, recordType).expect(t, 204, "")
 
 	for _, row := range []struct {
 		table string
 		id    int32
-	}{{"records", record}, {"items", item}, {"categories", emptyCat}} {
+	}{{"records", record}, {"items", item}, {"categories", emptyCat}, {"record_types", recordType}} {
 		if !e.softDeleted(t, row.table, row.id) {
 			t.Errorf("%s %d: row is missing or has no deleted_at", row.table, row.id)
 		}

@@ -127,6 +127,15 @@ type Record struct {
 	Value      string     `json:"value"`
 }
 
+// RecordType defines model for RecordType.
+type RecordType struct {
+	// EncVersion 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. 1: rows from before the redesign, which the server returns as stored. The server holds no key, so a write with version 1, or without a version, gets 409.
+	EncVersion EncVersion `json:"enc_version"`
+	Id         int32      `json:"id"`
+	IsHidden   bool       `json:"is_hidden"`
+	Name       string     `json:"name"`
+}
+
 // WrappedKey AES-256-GCM output, 12-byte IV then 32-byte ciphertext then 16-byte tag, in standard base64.
 type WrappedKey = []byte
 
@@ -197,6 +206,22 @@ type SetKeyVerifierJSONBody struct {
 	Verifier KeyVerifier `json:"verifier"`
 }
 
+// CreateRecordTypeJSONBody defines parameters for CreateRecordType.
+type CreateRecordTypeJSONBody struct {
+	// EncVersion 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. 1: rows from before the redesign, which the server returns as stored. The server holds no key, so a write with version 1, or without a version, gets 409.
+	EncVersion *EncVersion `json:"enc_version,omitempty"`
+	IsHidden   bool        `json:"is_hidden"`
+	Name       string      `json:"name"`
+}
+
+// UpdateRecordTypeJSONBody defines parameters for UpdateRecordType.
+type UpdateRecordTypeJSONBody struct {
+	// EncVersion 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. 1: rows from before the redesign, which the server returns as stored. The server holds no key, so a write with version 1, or without a version, gets 409.
+	EncVersion *EncVersion `json:"enc_version,omitempty"`
+	IsHidden   bool        `json:"is_hidden"`
+	Name       string      `json:"name"`
+}
+
 // GetRecordsByItemParams defines parameters for GetRecordsByItem.
 type GetRecordsByItemParams struct {
 	ItemId int32 `form:"itemId" json:"itemId"`
@@ -239,6 +264,12 @@ type UpdatePasswordKeyJSONRequestBody UpdatePasswordKeyJSONBody
 
 // SetKeyVerifierJSONRequestBody defines body for SetKeyVerifier for application/json ContentType.
 type SetKeyVerifierJSONRequestBody SetKeyVerifierJSONBody
+
+// CreateRecordTypeJSONRequestBody defines body for CreateRecordType for application/json ContentType.
+type CreateRecordTypeJSONRequestBody CreateRecordTypeJSONBody
+
+// UpdateRecordTypeJSONRequestBody defines body for UpdateRecordType for application/json ContentType.
+type UpdateRecordTypeJSONRequestBody UpdateRecordTypeJSONBody
 
 // CreateRecordJSONRequestBody defines body for CreateRecord for application/json ContentType.
 type CreateRecordJSONRequestBody CreateRecordJSONBody
