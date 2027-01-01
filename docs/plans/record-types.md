@@ -1,6 +1,6 @@
 # Record types plan
 
-## Status: plan and frames approved 2027-01-01. PR 1 built
+## Status: plan and frames approved 2027-01-01. PRs 1 and 2 built
 
 ## What changes
 
@@ -201,13 +201,13 @@ Review-gated: PRs 4 and 5 change what you see and do, so each waits for the owne
 
 ## PR 2: link a record to its type
 
-- [ ] Depends on: PR 1.
-- [ ] Files: `db/schemas/v08.sql`, `db/queries/records.sql`, `db/queries/record_types.sql`, `services/record_types.go`, `services/record_types_db_test.go`, `db/sqlc/*` (generated), `openapi/openapi.yaml`, `openapi/modelsconfig.yaml`, `openapi/*.gen.go` (generated), `go.mod`, `go.sum`, `services/records.go`, `services/records_test.go`, `services/records_type_db_test.go`, `services/isolation_db_test.go`, and verify's `features/records.md`, `features/record-types.md`, `journeys/smoke.sh` and `SKILL.md`.
-- [ ] Change: `record_type_id` on writes, `record_type` on reads, and `record_count` on `GET /record-types`. The count waits for this PR because it needs the link.
-- [ ] Result: a record can point at a type, and reads back with it. A client that doesn't know the field works as before.
-- [ ] Unit: `make test-db` passes. New tests cover a set, a clear and a missing `record_type_id`. They also cover B's type on A's record (404, row unchanged), a record whose type is deleted (reads back with the type and can still be edited), a deleted type on a new record or on a record that didn't have it (404, nothing written), and a rename that shows on two records in two items. The count is 0 for an unused type, covers two items, and leaves out deleted records, records in deleted items and B's records.
-- [ ] Live: `smoke.sh` creates a type, creates a record with it, edits only the value without sending the field, then sends null. Pass: `record_type` is the type, the type, then null. A hard delete of the type's row in `psql` while a record uses it fails on the foreign key.
-- [ ] Perf: the median of 50 `GET /records` calls for one item with 50 records, on the release branch first and then on this branch. Fails if the median rises by more than 3 ms.
+- [x] Depends on: PR 1.
+- [x] Files: `db/schemas/v08.sql`, `db/queries/records.sql`, `db/queries/record_types.sql`, `services/record_types.go`, `services/record_types_db_test.go`, `db/sqlc/*` (generated), `openapi/openapi.yaml`, `openapi/modelsconfig.yaml`, `openapi/*.gen.go` (generated), `go.mod`, `go.sum`, `services/records.go`, `services/records_test.go`, `services/records_type_db_test.go`, `services/isolation_db_test.go`, and verify's `features/records.md`, `features/record-types.md`, `journeys/smoke.sh` and `SKILL.md`.
+- [x] Change: `record_type_id` on writes, `record_type` on reads, and `record_count` on `GET /record-types`. The count waits for this PR because it needs the link.
+- [x] Result: a record can point at a type, and reads back with it. A client that doesn't know the field works as before.
+- [x] Unit: `make test-db` passes. New tests cover a set, a clear and a missing `record_type_id`. They also cover B's type on A's record (404, row unchanged), a record whose type is deleted (reads back with the type and can still be edited), a deleted type on a new record or on a record that didn't have it (404, nothing written), and a rename that shows on two records in two items. The count is 0 for an unused type, covers two items, and leaves out deleted records, records in deleted items and B's records.
+- [x] Live: `smoke.sh` creates a type, creates a record with it, edits only the value without sending the field, then sends null. Pass: `record_type` is the type, the type, then null. A hard delete of the type's row in `psql` while a record uses it fails on the foreign key.
+- [x] Perf: the median of 50 `GET /records` calls for one item with 50 records, on the release branch first and then on this branch. Fails if the median rises by more than 3 ms.
 
 ## PR S1: backend sync
 
