@@ -7,38 +7,67 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createRecord = `-- name: CreateRecord :one
-INSERT INTO records (name, value, item_id, enc_version)
-VALUES ($1, $2, $3, $4)
-RETURNING id, name, value, item_id, created_at, updated_at, deleted_at, enc_version
+WITH created AS (
+    INSERT INTO records (name, value, item_id, enc_version, record_type_id)
+    SELECT $2, $3, $4, $5, $6::int
+    WHERE $6::int IS NULL OR EXISTS (
+        SELECT 1 FROM record_types o
+        WHERE o.id = $6::int
+        AND o.clerk_user_id = $1
+        AND o.deleted_at IS NULL
+    )
+    RETURNING id, name, value, item_id, created_at, updated_at, deleted_at, enc_version, record_type_id
+)
+SELECT created.id, created.name, created.value, created.enc_version,
+       rt.id AS type_id, rt.name AS type_name, rt.is_hidden AS type_is_hidden, rt.enc_version AS type_enc_version
+FROM created
+LEFT JOIN record_types rt ON rt.id = created.record_type_id AND rt.clerk_user_id = $1
 `
 
 type CreateRecordParams struct {
-	Name       string
-	Value      string
-	ItemID     int32
-	EncVersion int16
+	ClerkUserID  string
+	Name         string
+	Value        string
+	ItemID       int32
+	EncVersion   int16
+	RecordTypeID pgtype.Int4
 }
 
-func (q *Queries) CreateRecord(ctx context.Context, arg CreateRecordParams) (Record, error) {
+type CreateRecordRow struct {
+	ID             int32
+	Name           string
+	Value          string
+	EncVersion     int16
+	TypeID         pgtype.Int4
+	TypeName       pgtype.Text
+	TypeIsHidden   pgtype.Bool
+	TypeEncVersion pgtype.Int2
+}
+
+func (q *Queries) CreateRecord(ctx context.Context, arg CreateRecordParams) (CreateRecordRow, error) {
 	row := q.db.QueryRow(ctx, createRecord,
+		arg.ClerkUserID,
 		arg.Name,
 		arg.Value,
 		arg.ItemID,
 		arg.EncVersion,
+		arg.RecordTypeID,
 	)
-	var i Record
+	var i CreateRecordRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Value,
-		&i.ItemID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.DeletedAt,
 		&i.EncVersion,
+		&i.TypeID,
+		&i.TypeName,
+		&i.TypeIsHidden,
+		&i.TypeEncVersion,
 	)
 	return i, err
 }
@@ -51,7 +80,7 @@ WHERE records.item_id = items.id
 AND records.id = $1
 AND items.clerk_user_id = $2
 AND records.deleted_at IS NULL
-RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at, records.enc_version
+RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at, records.enc_version, records.record_type_id
 `
 
 type DeleteRecordParams struct {
@@ -71,6 +100,7 @@ func (q *Queries) DeleteRecord(ctx context.Context, arg DeleteRecordParams) (Rec
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.EncVersion,
+		&i.RecordTypeID,
 	)
 	return i, err
 }
@@ -83,7 +113,7 @@ WHERE records.item_id = items.id
 AND records.item_id = $1
 AND items.clerk_user_id = $2
 AND records.deleted_at IS NULL
-RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at, records.enc_version
+RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at, records.enc_version, records.record_type_id
 `
 
 type DeleteRecordsParams struct {
@@ -109,6 +139,7 @@ func (q *Queries) DeleteRecords(ctx context.Context, arg DeleteRecordsParams) ([
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.EncVersion,
+			&i.RecordTypeID,
 		); err != nil {
 			return nil, err
 		}
@@ -121,9 +152,11 @@ func (q *Queries) DeleteRecords(ctx context.Context, arg DeleteRecordsParams) ([
 }
 
 const listRecordsByItemId = `-- name: ListRecordsByItemId :many
-SELECT records.id, records.name, records.value, records.enc_version
+SELECT records.id, records.name, records.value, records.enc_version,
+       rt.id AS type_id, rt.name AS type_name, rt.is_hidden AS type_is_hidden, rt.enc_version AS type_enc_version
 FROM records
 INNER JOIN items ON items.id = records.item_id
+LEFT JOIN record_types rt ON rt.id = records.record_type_id AND rt.clerk_user_id = items.clerk_user_id
 WHERE records.item_id = $1
 AND items.clerk_user_id = $2
 AND records.deleted_at IS NULL
@@ -136,10 +169,14 @@ type ListRecordsByItemIdParams struct {
 }
 
 type ListRecordsByItemIdRow struct {
-	ID         int32
-	Name       string
-	Value      string
-	EncVersion int16
+	ID             int32
+	Name           string
+	Value          string
+	EncVersion     int16
+	TypeID         pgtype.Int4
+	TypeName       pgtype.Text
+	TypeIsHidden   pgtype.Bool
+	TypeEncVersion pgtype.Int2
 }
 
 func (q *Queries) ListRecordsByItemId(ctx context.Context, arg ListRecordsByItemIdParams) ([]ListRecordsByItemIdRow, error) {
@@ -156,6 +193,10 @@ func (q *Queries) ListRecordsByItemId(ctx context.Context, arg ListRecordsByItem
 			&i.Name,
 			&i.Value,
 			&i.EncVersion,
+			&i.TypeID,
+			&i.TypeName,
+			&i.TypeIsHidden,
+			&i.TypeEncVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -168,43 +209,72 @@ func (q *Queries) ListRecordsByItemId(ctx context.Context, arg ListRecordsByItem
 }
 
 const updateRecord = `-- name: UpdateRecord :one
-UPDATE records
-SET name = $1, value = $2, enc_version = $5
-FROM items
-WHERE records.item_id = items.id
-AND records.id = $3
-AND items.clerk_user_id = $4
-AND records.deleted_at IS NULL
-AND items.deleted_at IS NULL
-RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at, records.enc_version
+WITH updated AS (
+    UPDATE records
+    SET name = $2, value = $3, enc_version = $4,
+    record_type_id = CASE WHEN $5::bool THEN $6::int ELSE records.record_type_id END
+    FROM items
+    WHERE records.item_id = items.id
+    AND records.id = $7
+    AND items.clerk_user_id = $1
+    AND records.deleted_at IS NULL
+    AND items.deleted_at IS NULL
+    -- A deleted type is allowed only on the record that already has it, so that record stays editable.
+    AND ($6::int IS NULL OR EXISTS (
+        SELECT 1 FROM record_types o
+        WHERE o.id = $6::int
+        AND o.clerk_user_id = $1
+        AND (o.deleted_at IS NULL OR o.id = records.record_type_id)
+    ))
+    RETURNING records.id, records.name, records.value, records.item_id, records.created_at, records.updated_at, records.deleted_at, records.enc_version, records.record_type_id
+)
+SELECT updated.id, updated.name, updated.value, updated.enc_version,
+       rt.id AS type_id, rt.name AS type_name, rt.is_hidden AS type_is_hidden, rt.enc_version AS type_enc_version
+FROM updated
+LEFT JOIN record_types rt ON rt.id = updated.record_type_id AND rt.clerk_user_id = $1
 `
 
 type UpdateRecordParams struct {
-	Name        string
-	Value       string
-	ID          int32
-	ClerkUserID string
-	EncVersion  int16
+	ClerkUserID   string
+	Name          string
+	Value         string
+	EncVersion    int16
+	SetRecordType bool
+	RecordTypeID  pgtype.Int4
+	ID            int32
 }
 
-func (q *Queries) UpdateRecord(ctx context.Context, arg UpdateRecordParams) (Record, error) {
+type UpdateRecordRow struct {
+	ID             int32
+	Name           string
+	Value          string
+	EncVersion     int16
+	TypeID         pgtype.Int4
+	TypeName       pgtype.Text
+	TypeIsHidden   pgtype.Bool
+	TypeEncVersion pgtype.Int2
+}
+
+func (q *Queries) UpdateRecord(ctx context.Context, arg UpdateRecordParams) (UpdateRecordRow, error) {
 	row := q.db.QueryRow(ctx, updateRecord,
+		arg.ClerkUserID,
 		arg.Name,
 		arg.Value,
-		arg.ID,
-		arg.ClerkUserID,
 		arg.EncVersion,
+		arg.SetRecordType,
+		arg.RecordTypeID,
+		arg.ID,
 	)
-	var i Record
+	var i UpdateRecordRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Value,
-		&i.ItemID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.DeletedAt,
 		&i.EncVersion,
+		&i.TypeID,
+		&i.TypeName,
+		&i.TypeIsHidden,
+		&i.TypeEncVersion,
 	)
 	return i, err
 }

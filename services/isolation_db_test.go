@@ -14,6 +14,7 @@ func TestDBOtherUsersRowsAreNotFound(t *testing.T) {
 	bCat := e.mustCategory(t, userB, "b-cat")
 	bItem := e.mustItem(t, userB, "b-item", bCat)
 	aType := e.mustRecordType(t, userA, "a-type")
+	bRecord := e.mustRecord(t, userB, bItem, "b-name", "b-value")
 
 	attacks := []struct {
 		name string
@@ -31,6 +32,8 @@ func TestDBOtherUsersRowsAreNotFound(t *testing.T) {
 		{"delete A's category", func() result { return e.deleteCategory(t, userB, aCat) }},
 		{"update A's record type", func() result { return e.updateRecordType(t, userB, aType, "n", false, &v2) }},
 		{"delete A's record type", func() result { return e.deleteRecordType(t, userB, aType) }},
+		{"create a record with A's record type", func() result { return e.createTypedRecord(t, userB, bItem, typeID(aType)) }},
+		{"put A's record type on B's record", func() result { return e.updateTypedRecord(t, userB, bRecord, "v", typeID(aType)) }},
 		{"read an ID that does not exist", func() result { return e.getRecords(t, userB, 9999) }},
 	}
 	for _, a := range attacks {
@@ -65,6 +68,9 @@ func TestDBOtherUsersRowsAreNotFound(t *testing.T) {
 		e.count(t, "SELECT count(*) FROM records WHERE deleted_at IS NOT NULL") +
 		e.count(t, "SELECT count(*) FROM record_types WHERE deleted_at IS NOT NULL"); got != 0 {
 		t.Errorf("%d rows were soft-deleted by B", got)
+	}
+	if got := e.count(t, "SELECT count(*) FROM records WHERE record_type_id IS NOT NULL"); got != 0 {
+		t.Errorf("%d records point at a type after B's attacks", got)
 	}
 	if got := e.count(t, "SELECT category_id FROM items WHERE id = $1", bItem); got != int64(bCat) {
 		t.Errorf("B's item moved to category %d, want %d", got, bCat)
