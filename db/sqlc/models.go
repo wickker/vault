@@ -41,6 +41,17 @@ type Record struct {
 	EncVersion int16
 }
 
+type RecordType struct {
+	ID          int32
+	Name        string
+	IsHidden    bool
+	ClerkUserID string
+	EncVersion  int16
+	CreatedAt   pgtype.Timestamp
+	UpdatedAt   pgtype.Timestamp
+	DeletedAt   pgtype.Timestamp
+}
+
 type UserKey struct {
 	ClerkUserID        string
 	Version            int16

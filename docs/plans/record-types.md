@@ -1,6 +1,6 @@
 # Record types plan
 
-## Status: plan and frames approved 2027-01-01. Not started
+## Status: plan and frames approved 2027-01-01. PR 1 built
 
 ## What changes
 
@@ -191,13 +191,13 @@ Review-gated: PRs 4 and 5 change what you see and do, so each waits for the owne
 
 ## PR 1: table and endpoints
 
-- [ ] Depends on: nothing.
-- [ ] Files: `db/schemas/v07.sql`, `db/queries/record_types.sql`, `db/sqlc/*` (generated), `openapi/openapi.yaml`, `openapi/*.gen.go` (generated), `services/record_types.go`, `services/record_types_db_test.go`, `services/main_db_test.go` (helpers), `services/isolation_db_test.go`, `services/encversion_db_test.go`, `services/softdelete_db_test.go`, and verify's `features/record-types.md`, `features/README.md`, `journeys/smoke.sh` and `SKILL.md`.
-- [ ] Change: the table and its four endpoints, shaped like categories.
-- [ ] Result: a signed-in user can create, list, update and delete a type. The server never sees its name.
-- [ ] Unit: `make test-db` passes. New tests prove that the name comes back exactly as sent, `is_hidden` round-trips both ways, version 1 gets 409, B gets 404 on A's type, a deleted type leaves the list and then gets 404, and no log line holds the sent name.
-- [ ] Live: on a fresh `up.sh`, `smoke.sh` creates, updates, lists and deletes a type as A, then tries A's type as B. Pass: statuses 201, 200, 200, 204, then 404 and 404 for B. The `psql` row has `enc_version` 2 and the ciphertext that was sent.
-- [ ] Perf: no existing path changes. Record the median of 30 `GET /record-types` calls with 50 types beside the same for `GET /categories` with 50 rows. Fails if it's over 1.5 times as slow.
+- [x] Depends on: nothing.
+- [x] Files: `db/schemas/v07.sql`, `db/queries/record_types.sql`, `db/sqlc/*` (generated), `openapi/openapi.yaml`, `openapi/*.gen.go` (generated), `services/record_types.go`, `services/record_types_db_test.go`, `services/main_db_test.go` (helpers), `services/isolation_db_test.go`, `services/encversion_db_test.go`, `services/softdelete_db_test.go`, and verify's `features/record-types.md`, `features/README.md`, `journeys/smoke.sh` and `SKILL.md`.
+- [x] Change: the table and its four endpoints, shaped like categories.
+- [x] Result: a signed-in user can create, list, update and delete a type. The server never sees its name.
+- [x] Unit: `make test-db` passes. New tests prove that the name comes back exactly as sent, `is_hidden` round-trips both ways, version 1 gets 409, B gets 404 on A's type, a deleted type leaves the list and then gets 404, and no log line holds the sent name.
+- [x] Live: on a fresh `up.sh`, `smoke.sh` creates, updates, lists and deletes a type as A, then tries A's type as B. Pass: statuses 201, 200, 200, 204, then 404 and 404 for B. The `psql` row has `enc_version` 2 and the ciphertext that was sent.
+- [x] Perf: no existing path changes. Record the median of 30 `GET /record-types` calls with 50 types beside the same for `GET /categories` with 50 rows. Fails if it's over 1.5 times as slow.
 
 ## PR 2: link a record to its type
 

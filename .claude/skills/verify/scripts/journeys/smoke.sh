@@ -96,6 +96,31 @@ check "item name in the database is the new string sent" "$(psql_row "select nam
 expect 200 update-record a good PUT "/records/$REC" "$(jq -cn --arg n "$REC_NAME" --arg v "$NEW_VALUE" '{name:$n,value:$v,enc_version:2}')"
 check "record value in the database is the new string sent" "$(psql_row "select value from records where id=$REC")" "$NEW_VALUE"
 
+log "== record types: create, update, list (A), refused to B, then delete (A)"
+TYPE_NAME="$(opaque 48)"; NEW_TYPE_NAME="$(opaque 48)"
+type_row() { psql_row "select name||'|'||is_hidden||'|'||enc_version||'|'||(deleted_at is not null) from record_types where id=$TYPE"; }
+type_body() { jq -cn --arg n "$1" --argjson h "$2" '{name:$n,is_hidden:$h,enc_version:2}'; }
+expect 201 create-record-type a good POST /record-types "$(type_body "$TYPE_NAME" true)"
+TYPE="$(field .id)"; check "name, is_hidden and enc_version" "$(field '[.name, .is_hidden, .enc_version] | join("|")')" "$TYPE_NAME|true|2"
+check "record type row is the string sent" "$(type_row)" "$TYPE_NAME|true|2|false"
+expect 200 update-record-type a good PUT "/record-types/$TYPE" "$(type_body "$NEW_TYPE_NAME" false)"
+check "record type row is the new string sent" "$(type_row)" "$NEW_TYPE_NAME|false|2|false"
+expect 200 list-record-types a good GET /record-types
+check "record type read back" "$(jq -r --argjson t "$TYPE" '.[] | select(.id==$t) | [.name, .is_hidden, .enc_version] | join("|")' <<<"$LAST")" "$NEW_TYPE_NAME|false|2"
+expect 200 b-lists-record-types b good GET /record-types
+check "B's record types" "$LAST" '[]'
+expect 404 b-updates-record-type b good PUT "/record-types/$TYPE" "$(type_body "$(opaque 48)" true)"
+check "body" "$LAST" "$NOT_FOUND"
+expect 404 b-deletes-record-type b good DELETE "/record-types/$TYPE"
+check "body" "$LAST" "$NOT_FOUND"
+check "A's record type row after B" "$(type_row)" "$NEW_TYPE_NAME|false|2|false"
+expect 204 delete-record-type a good DELETE "/record-types/$TYPE"
+check "deleted_at set on the record type" "$(type_row)" "$NEW_TYPE_NAME|false|2|true"
+expect 404 delete-record-type-again a good DELETE "/record-types/$TYPE"
+check "body" "$LAST" "$NOT_FOUND"
+expect 200 list-record-types-after-delete a good GET /record-types
+check "record types after the delete" "$LAST" '[]'
+
 log "== user B, with a real token of its own, cannot reach A's data"
 expect 404 b-reads-records b good GET "/records?itemId=$ITEM"
 check "body" "$LAST" "$NOT_FOUND"
