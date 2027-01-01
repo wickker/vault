@@ -81,7 +81,7 @@ check "version 2 item passes any search phrase" "$(jq -r --argjson i "$ITEM" '.[
 expect 200 read-records a good GET "/records?itemId=$ITEM"
 check "item name and record" "$(field '[.name, .records[0].name, .records[0].value] | join("|")')" "$ITEM_NAME|$REC_NAME|$REC_VALUE"
 
-V1_ITEM="$(psql_row "insert into items (name, clerk_user_id, category_id, enc_version) values ('plain-item-verify', '$A_ID', $CAT, 1) returning id" | head -1)"
+V1_ITEM="$(psql_row "insert into items (name, clerk_user_id, category_id, enc_version) values ('plain-item-verify', '$A_ID', $CAT, 1) returning id" | sed -n 1p)"
 echo legacy-stored-verify >> "$SENT"
 psql_row "insert into records (name, value, item_id, enc_version) values ('password', 'legacy-stored-verify', $V1_ITEM, 1)" >/dev/null
 expect 201 create-v2-record-under-v1-item a good POST /records "$(jq -cn --arg v "$REC_VALUE" --argjson i "$V1_ITEM" '{name:"opaque",value:$v,item_id:$i,enc_version:2}')"
