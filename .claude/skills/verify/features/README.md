@@ -42,6 +42,6 @@ Each feature file starts with a title and one paragraph about what the user sees
 - [Cross-user isolation](./cross-user-isolation.md) covers how user B cannot see or change user A's data.
 - [Categories](./categories.md) covers create, list, update, and delete.
 - [Items](./items.md) covers create, list with search, filter, and sort, update, and delete. Deleting an item also deletes its records.
-- [Records](./records.md) covers the secrets: create, read, update, and delete. Categories, items, and records each have an `enc_version`: 2 for names and values that the browser encrypted, and 1 for rows from before the redesign, which the API returns as stored and no longer writes.
+- [Records](./records.md) covers the secrets: create, read, update, and delete. Categories, items, and records each have an `enc_version`: 2 for names and values that the browser encrypted, and 1 for rows from before the redesign, which the API returns as stored and no longer writes. A record type is always version 2.
 - [Record types](./record-types.md) covers the user's own types: create, list, update, and delete.
 - [Key bundle](./keys.md) covers storing and reading the wrapped vault keys, the bundle format that the frontend must send, and the verifier that gates key replacement.
