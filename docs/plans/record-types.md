@@ -211,19 +211,19 @@ Review-gated: PRs 4 and 5 change what you see and do, so each waits for the owne
 
 ## PR S1: backend sync
 
-- [ ] Run `/maintain-verification-skill` in vault and land its fixes as their own PR.
+- [x] Run `/maintain-verification-skill` in vault and land its fixes as their own PR.
 
 ## PR 3: model a type as built-in or custom
 
-- [ ] Depends on: PR 2.
-- [ ] Files: `src/@types/records.ts`, `src/@types/recordTypes.ts`, `src/@types/fixtures/*`, `src/utils/constants/enums.ts`, `src/utils/functions/recordTypes.ts` and its test, `src/utils/functions/rows.ts` and its test, `src/crypto/field.ts` (adds the `record_types` table name) and `crypto.test.ts`, `src/hooks/queries/useRecord.ts`, `src/services/index.ts` (`updateRecord` lists its fields one by one, so it would drop `record_type_id`), `src/components/Item/**`, `src/services/responses.test.ts`, and verify's `capture-fixtures.sh`, `reset.sh`, `SKILL.md` and `features/records.md`.
-- [ ] Change: the type model above, used everywhere that compares a name today. The form still offers the eight built-in types. `reset.sh` deletes both test users' types after their records and counts them in its leftover check. Otherwise the next journey finds types sealed with a key that no longer exists.
-- [ ] Result: nothing looks or behaves differently for the records you have. The app can now read a record with a custom type.
-- [ ] Unit: `yarn vitest run` and `yarn build` pass. New tests open a record with a hidden type, a shown type, a deleted type and a type that won't decrypt. They also check the body of the PUT request: a number and the sealed name `Pin` for a custom type, null for a built-in one.
-- [ ] Live: `run-all.sh` passes. `screens/capture.sh` on the base and on this branch, then `pngdiff.mjs`, shows 0 changed pixels.
-- [ ] Live, old frontend: on `main`'s frontend against this API, open an item that has a record with a hidden custom type. Pass: it shows as `Pin` with stars, and after an edit of its value `record_type_id` in `psql` is unchanged.
-- [ ] Live, unreadable type: overwrite a type's ciphertext in the throwaway database and open an item that uses it. Pass: the screen matches `I1-d`, and the value can be shown and copied.
-- [ ] Perf: the gzipped size of the built JavaScript, base first. Fails if it grows by more than 2 kB.
+- [x] Depends on: PR 2.
+- [x] Files: `src/@types/records.ts`, `src/@types/recordTypes.ts`, `src/@types/fixtures/*`, `src/utils/constants/enums.ts`, `src/utils/functions/recordTypes.ts` and its test, `src/utils/functions/rows.ts` and its test, `src/crypto/field.ts` (adds the `record_types` table name) and `crypto.test.ts`, `src/hooks/queries/useRecord.ts`, `src/services/index.ts` (`updateRecord` lists its fields one by one, so it would drop `record_type_id`), `src/components/Item/**`, `src/services/responses.test.ts`, and verify's `capture-fixtures.sh`, `reset.sh`, `SKILL.md` and `features/records.md`.
+- [x] Change: the type model above, used everywhere that compares a name today. The form still offers the eight built-in types. `reset.sh` deletes both test users' types after their records and counts them in its leftover check. Otherwise the next journey finds types sealed with a key that no longer exists.
+- [x] Result: nothing looks or behaves differently for the records you have. The app can now read a record with a custom type.
+- [x] Unit: `yarn vitest run` and `yarn build` pass. New tests open a record with a hidden type, a shown type, a deleted type and a type that won't decrypt. They also check the body of the PUT request: a number and the sealed name `Pin` for a custom type, null for a built-in one.
+- [x] Live: `run-all.sh` passes. `screens/capture.sh` on the base and on this branch, then `pngdiff.mjs`, shows 0 changed pixels.
+- [x] Live, old frontend: on `main`'s frontend against this API, open an item that has a record with a hidden custom type. Pass: it shows as `Pin` with stars, and after an edit of its value `record_type_id` in `psql` is unchanged.
+- [x] Live, unreadable type: overwrite a type's ciphertext in the throwaway database and open an item that uses it. Pass: the screen matches `I1-d`, and the value can be shown and copied.
+- [x] Perf: the gzipped size of the built JavaScript, base first. Fails if it grows by more than 2 kB.
 
 ## PR 4: add a type
 
@@ -231,6 +231,7 @@ Review-gated: PRs 4 and 5 change what you see and do, so each waits for the owne
 - [ ] Files: `src/components/Item/RecordTypeSelect/**`, `src/components/Item/RecordModal/index.tsx`, `src/components/commons/Options/index.tsx`, `src/components/commons/Menu/index.tsx` (a title, a maximum height, a footer that stays put, and the backdrop rule), `src/hooks/queries/useRecordType.ts`, `src/services/index.ts`, `src/utils/constants/queryKeys.ts`, `src/utils/functions/recordTypeName.ts` and its test, `src/App.tsx` (the query cache honours `meta.silent`, as the mutation cache does), and verify's `features/record-types.md`, `records.md`, `auth.md`, `cross-user-isolation.md`, `smoke.sh` and `SKILL.md`.
 - [ ] Change: the Type list loads your types and opens the New Type form.
 - [ ] Keyboard: no code for it. When Name gets a normal focus, iOS moves the sheet above the keyboard and puts it back after. Tested on an iOS 27.3 simulator, in Safari and as an installed app. Placing the sheet from `visualViewport` left it stuck mid-screen in the installed app. Add type must not take focus from Name (`preventDefault` on `mousedown`), or the keyboard closes before Value gets the cursor.
+- [ ] Failed second save: a record that won't decrypt keeps its custom type. The form opens with that type selected, and a save sends its ID. A built-in type still opens as Password, because its name is in the part that won't decrypt.
 - [ ] Result: you add "Membership Number" on one item and pick it on another.
 - [ ] Unit: `recordTypeName.test.ts` covers every row of **Name rules**, accents, a non-Latin name, an emoji, 30 and 31 characters, and a name that differs from another only by case or spacing.
 - [ ] Live: `smoke.sh` adds `membership number`, saves a record with it, reloads, unlocks, and picks it on a second item. It then tries `PIN` and taps Use Pin, and tries a blank name, `***`, 31 characters, and a duplicate of 30 capital Ws. It adds `Emergency Contact Phone Number` and `WORLDWIDE MEMBERSHIP NUMBER ID` for the long-name frames. With `net_fail_start` it fails the GET, then the POST, then the PUT, and lifts each one before the next. It also double-clicks Add type, closes an error toast while the form is open, and reads which element has focus after a type is added. Pass: the screens match frames `L1-a`, `L1-e`, `L1-f`, `N1-a`, `N1-b`, `N1-d` to `N1-i`, `F2-a` to `F2-c` and `I1-a` to `I1-c`. With 30 capital Ws as the type, the copy icon stays on the item page. The double click sends one POST. Closing the toast keeps the sheet and the typed name. Focus is on Value. The HAR, the storage and the database never hold the typed name. B sees none of A's types.
