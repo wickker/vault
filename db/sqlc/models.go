@@ -31,14 +31,26 @@ type Item struct {
 }
 
 type Record struct {
-	ID         int32
-	Name       string
-	Value      string
-	ItemID     int32
-	CreatedAt  pgtype.Timestamp
-	UpdatedAt  pgtype.Timestamp
-	DeletedAt  pgtype.Timestamp
-	EncVersion int16
+	ID           int32
+	Name         string
+	Value        string
+	ItemID       int32
+	CreatedAt    pgtype.Timestamp
+	UpdatedAt    pgtype.Timestamp
+	DeletedAt    pgtype.Timestamp
+	EncVersion   int16
+	RecordTypeID pgtype.Int4
+}
+
+type RecordType struct {
+	ID          int32
+	Name        string
+	IsHidden    bool
+	ClerkUserID string
+	EncVersion  int16
+	CreatedAt   pgtype.Timestamp
+	UpdatedAt   pgtype.Timestamp
+	DeletedAt   pgtype.Timestamp
 }
 
 type UserKey struct {

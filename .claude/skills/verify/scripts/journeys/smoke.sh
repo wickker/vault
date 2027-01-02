@@ -81,7 +81,7 @@ check "version 2 item passes any search phrase" "$(jq -r --argjson i "$ITEM" '.[
 expect 200 read-records a good GET "/records?itemId=$ITEM"
 check "item name and record" "$(field '[.name, .records[0].name, .records[0].value] | join("|")')" "$ITEM_NAME|$REC_NAME|$REC_VALUE"
 
-V1_ITEM="$(psql_row "insert into items (name, clerk_user_id, category_id, enc_version) values ('plain-item-verify', '$A_ID', $CAT, 1) returning id" | head -1)"
+V1_ITEM="$(psql_row "insert into items (name, clerk_user_id, category_id, enc_version) values ('plain-item-verify', '$A_ID', $CAT, 1) returning id" | sed -n 1p)"
 echo legacy-stored-verify >> "$SENT"
 psql_row "insert into records (name, value, item_id, enc_version) values ('password', 'legacy-stored-verify', $V1_ITEM, 1)" >/dev/null
 expect 201 create-v2-record-under-v1-item a good POST /records "$(jq -cn --arg v "$REC_VALUE" --argjson i "$V1_ITEM" '{name:"opaque",value:$v,item_id:$i,enc_version:2}')"
@@ -95,6 +95,62 @@ expect 200 update-item a good PUT "/items/$ITEM" "$(jq -cn --arg n "$NEW_ITEM_NA
 check "item name in the database is the new string sent" "$(psql_row "select name from items where id=$ITEM")" "$NEW_ITEM_NAME"
 expect 200 update-record a good PUT "/records/$REC" "$(jq -cn --arg n "$REC_NAME" --arg v "$NEW_VALUE" '{name:$n,value:$v,enc_version:2}')"
 check "record value in the database is the new string sent" "$(psql_row "select value from records where id=$REC")" "$NEW_VALUE"
+
+log "== record types: create, update, list (A), refused to B, then delete (A)"
+TYPE_NAME="$(opaque 48)"; NEW_TYPE_NAME="$(opaque 48)"
+type_row() { psql_row "select name||'|'||is_hidden||'|'||enc_version||'|'||(deleted_at is not null) from record_types where id=$TYPE"; }
+type_body() { jq -cn --arg n "$1" --argjson h "$2" '{name:$n,is_hidden:$h,enc_version:2}'; }
+expect 201 create-record-type a good POST /record-types "$(type_body "$TYPE_NAME" true)"
+TYPE="$(field .id)"; check "name, is_hidden and enc_version" "$(field '[.name, .is_hidden, .enc_version] | join("|")')" "$TYPE_NAME|true|2"
+check "record type row is the string sent" "$(type_row)" "$TYPE_NAME|true|2|false"
+expect 200 update-record-type a good PUT "/record-types/$TYPE" "$(type_body "$NEW_TYPE_NAME" false)"
+check "record type row is the new string sent" "$(type_row)" "$NEW_TYPE_NAME|false|2|false"
+expect 200 list-record-types a good GET /record-types
+check "record type read back" "$(jq -r --argjson t "$TYPE" '.[] | select(.id==$t) | [.name, .is_hidden, .enc_version] | join("|")' <<<"$LAST")" "$NEW_TYPE_NAME|false|2"
+expect 200 b-lists-record-types b good GET /record-types
+check "B's record types" "$LAST" '[]'
+expect 404 b-updates-record-type b good PUT "/record-types/$TYPE" "$(type_body "$(opaque 48)" true)"
+check "body" "$LAST" "$NOT_FOUND"
+expect 404 b-deletes-record-type b good DELETE "/record-types/$TYPE"
+check "body" "$LAST" "$NOT_FOUND"
+check "A's record type row after B" "$(type_row)" "$NEW_TYPE_NAME|false|2|false"
+log "== a record with a type: send it, leave it out, send null (A)"
+TYPE_READ="$TYPE|$NEW_TYPE_NAME|false|2"
+record_type() { field "$1.record_type | if . == null then \"null\" else [.id, .name, .is_hidden, .enc_version] | join(\"|\") end"; }
+# typed_body VALUE [extra fields, as a jq object that can use $i, the item, and $t, the type]
+typed_body() { jq -cn --arg n "$REC_NAME" --arg v "$1" --argjson i "${TYPED_ITEM:-0}" --argjson t "$TYPE" "{name:\$n,value:\$v,enc_version:2} + ${2:-null}"; }
+stored_type() { psql_row "select coalesce(record_type_id::text,'null') from records where id=$TYPED_REC"; }
+expect 201 create-typed-item a good POST /items "$(jq -cn --arg n "$(opaque 300)" --argjson c "$CAT" '{name:$n,category_id:$c,enc_version:2}')"
+TYPED_ITEM="$(field .id)"
+expect 201 create-typed-record a good POST /records "$(typed_body "$(opaque 64)" '{item_id:$i,record_type_id:$t}')"
+TYPED_REC="$(field .id)"; check "record_type is the type" "$(record_type '')" "$TYPE_READ"
+VALUE_ONLY="$(opaque 64)"
+expect 200 edit-value-only a good PUT "/records/$TYPED_REC" "$(typed_body "$VALUE_ONLY")"
+check "record_type is still the type" "$(record_type '')" "$TYPE_READ"
+check "value and record_type_id in the database" "$(psql_row "select value||'|'||record_type_id from records where id=$TYPED_REC")" "$VALUE_ONLY|$TYPE"
+expect 200 send-null-type a good PUT "/records/$TYPED_REC" "$(typed_body "$(opaque 64)" '{record_type_id:null}')"
+check "record_type is null" "$(record_type '')" null
+check "record_type_id in the database" "$(stored_type)" null
+expect 200 send-type-again a good PUT "/records/$TYPED_REC" "$(typed_body "$(opaque 64)" '{record_type_id:$t}')"
+expect 200 read-typed-record a good GET "/records?itemId=$TYPED_ITEM"
+check "record_type on read" "$(record_type '.records[0]')" "$TYPE_READ"
+expect 200 count-record-types a good GET /record-types
+check "record_count" "$(field '.[0].record_count')" 1
+FK="$(psql_row "delete from record_types where id=$TYPE" 2>&1 || true)"; log "[hard-delete-used-type] $(head -1 <<<"$FK")"
+check "the foreign key refuses a hard delete of a used type" "$(grep -c 'violates foreign key constraint' <<<"$FK" || true)" 1
+
+expect 204 delete-record-type a good DELETE "/record-types/$TYPE"
+check "deleted_at set on the record type" "$(type_row)" "$NEW_TYPE_NAME|false|2|true"
+expect 404 delete-record-type-again a good DELETE "/record-types/$TYPE"
+check "body" "$LAST" "$NOT_FOUND"
+expect 200 list-record-types-after-delete a good GET /record-types
+check "record types after the delete" "$LAST" '[]'
+expect 200 edit-record-with-deleted-type a good PUT "/records/$TYPED_REC" "$(typed_body "$(opaque 64)" '{record_type_id:$t}')"
+check "record_type is the deleted type" "$(record_type '')" "$TYPE_READ"
+expect 404 new-record-with-deleted-type a good POST /records "$(typed_body "$(opaque 64)" '{item_id:$i,record_type_id:$t}')"
+check "body" "$LAST" "$NOT_FOUND"
+check "records in the item" "$(psql_row "select count(*) from records where item_id=$TYPED_ITEM")" 1
+expect 204 delete-typed-item a good DELETE "/items/$TYPED_ITEM"
 
 log "== user B, with a real token of its own, cannot reach A's data"
 expect 404 b-reads-records b good GET "/records?itemId=$ITEM"

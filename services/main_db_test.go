@@ -314,7 +314,40 @@ func (e *env) deleteRecord(t *testing.T, user string, id int32) result {
 	return render(t, r.VisitDeleteRecordResponse, err)
 }
 
+func (e *env) getRecordTypes(t *testing.T, user string) result {
+	t.Helper()
+	r, err := e.svc.GetRecordTypes(e.ctx(user), openapi.GetRecordTypesRequestObject{})
+	return render(t, r.VisitGetRecordTypesResponse, err)
+}
+
+func (e *env) createRecordType(t *testing.T, user, name string, hidden bool, v *openapi.EncVersion) result {
+	t.Helper()
+	r, err := e.svc.CreateRecordType(e.ctx(user), openapi.CreateRecordTypeRequestObject{Body: &openapi.CreateRecordTypeJSONRequestBody{Name: name, IsHidden: hidden, EncVersion: v}})
+	return render(t, r.VisitCreateRecordTypeResponse, err)
+}
+
+func (e *env) updateRecordType(t *testing.T, user string, id int32, name string, hidden bool, v *openapi.EncVersion) result {
+	t.Helper()
+	r, err := e.svc.UpdateRecordType(e.ctx(user), openapi.UpdateRecordTypeRequestObject{RecordTypeId: id, Body: &openapi.UpdateRecordTypeJSONRequestBody{Name: name, IsHidden: hidden, EncVersion: v}})
+	return render(t, r.VisitUpdateRecordTypeResponse, err)
+}
+
+func (e *env) deleteRecordType(t *testing.T, user string, id int32) result {
+	t.Helper()
+	r, err := e.svc.DeleteRecordType(e.ctx(user), openapi.DeleteRecordTypeRequestObject{RecordTypeId: id})
+	return render(t, r.VisitDeleteRecordTypeResponse, err)
+}
+
 type created struct{ Id int32 }
+
+func (e *env) mustRecordType(t *testing.T, user, name string) int32 {
+	t.Helper()
+	res := e.createRecordType(t, user, name, true, &v2)
+	res.expect(t, 201, "")
+	var c created
+	res.decode(t, &c)
+	return c.Id
+}
 
 func (e *env) mustCategory(t *testing.T, user, name string) int32 {
 	t.Helper()

@@ -363,6 +363,10 @@ paths:
                   format: int32
                 enc_version:
                   $ref: "#/components/schemas/EncVersion"
+                record_type_id:
+                  type: integer
+                  format: int32
+                  nullable: true
               required:
                 - name
                 - value
@@ -436,6 +440,11 @@ paths:
                   minLength: 1
                 enc_version:
                   $ref: "#/components/schemas/EncVersion"
+                record_type_id:
+                  description: A number sets the type, null clears it, and a missing field leaves it as it is.
+                  type: integer
+                  format: int32
+                  nullable: true
               required:
                 - name
                 - value
@@ -446,6 +455,140 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Record"
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        5XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /record-types:
+    get:
+      operationId: GetRecordTypes
+      responses:
+        200:
+          description: All record types belonging to a user
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecordTypeWithCount"
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        5XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: CreateRecordType
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                is_hidden:
+                  type: boolean
+                enc_version:
+                  $ref: "#/components/schemas/EncVersion"
+              required:
+                - name
+                - is_hidden
+      responses:
+        201:
+          description: Newly created record type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordType"
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        5XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /record-types/{recordTypeId}:
+    delete:
+      operationId: DeleteRecordType
+      parameters:
+        - in: path
+          name: recordTypeId
+          required: true
+          schema:
+            type: integer
+            format: int32
+      responses:
+        204:
+          description: Deleted record type
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        5XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: UpdateRecordType
+      parameters:
+        - in: path
+          name: recordTypeId
+          required: true
+          schema:
+            type: integer
+            format: int32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                is_hidden:
+                  type: boolean
+                enc_version:
+                  $ref: "#/components/schemas/EncVersion"
+              required:
+                - name
+                - is_hidden
+      responses:
+        200:
+          description: Updated record type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordType"
         4XX:
           description: Error
           content:
@@ -628,6 +771,8 @@ components:
           type: string
         created_at:
           type: string
+          description: RFC 3339 in UTC, always with 6 decimal places, so the dates also sort as text.
+          example: "2026-12-13T11:06:39.926610Z"
         category_id:
           type: integer
           format: int32
@@ -641,6 +786,7 @@ components:
         - name
         - value
         - enc_version
+        - record_type
       properties:
         id:
           type: integer
@@ -651,6 +797,41 @@ components:
           type: string
         enc_version:
           $ref: "#/components/schemas/EncVersion"
+        record_type:
+          description: The record's custom type, even after it was deleted, or null for a built-in type.
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/RecordType"
+
+    RecordType:
+      type: object
+      required:
+        - id
+        - name
+        - is_hidden
+        - enc_version
+      properties:
+        id:
+          type: integer
+          format: int32
+        name:
+          type: string
+        is_hidden:
+          type: boolean
+        enc_version:
+          $ref: "#/components/schemas/EncVersion"
+
+    RecordTypeWithCount:
+      allOf:
+        - $ref: "#/components/schemas/RecordType"
+        - type: object
+          required:
+            - record_count
+          properties:
+            record_count:
+              description: Live records in live items that use the type.
+              type: integer
+              format: int32
 
     EncVersion:
       description: >-

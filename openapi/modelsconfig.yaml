@@ -3,3 +3,5 @@ output: openapi/models.gen.go
 generate:
   strict-server: true
   models: true
+output-options:
+  nullable-type: true

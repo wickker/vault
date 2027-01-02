@@ -68,6 +68,7 @@ func TestDBVersionOneWritesGet409AndChangeNothing(t *testing.T) {
 	cat := e.mustCategory(t, userA, "orig-cat")
 	item := e.mustItem(t, userA, "orig-item", cat)
 	record := e.mustRecord(t, userA, item, "orig-name", "orig-value")
+	recordType := e.mustRecordType(t, userA, "orig-type")
 	e.createKeys(t, userA, newBundle(nil)).expect(t, 201, "")
 
 	long := strings.Repeat("x", 300)
@@ -81,6 +82,10 @@ func TestDBVersionOneWritesGet409AndChangeNothing(t *testing.T) {
 		{"update item", func(u string, v *openapi.EncVersion) result { return e.updateItem(t, u, item, "new", cat, v) }},
 		{"create record", func(u string, v *openapi.EncVersion) result { return e.createRecord(t, u, item, "new", "new", v) }},
 		{"update record", func(u string, v *openapi.EncVersion) result { return e.updateRecord(t, u, record, "new", "new", v) }},
+		{"create record type", func(u string, v *openapi.EncVersion) result { return e.createRecordType(t, u, "new", false, v) }},
+		{"update record type", func(u string, v *openapi.EncVersion) result {
+			return e.updateRecordType(t, u, recordType, "new", false, v)
+		}},
 	}
 	for _, user := range []string{userA, userB} {
 		for _, w := range writes {
@@ -92,7 +97,7 @@ func TestDBVersionOneWritesGet409AndChangeNothing(t *testing.T) {
 		}
 	}
 
-	for table, want := range map[string]int64{"categories": 1, "items": 1, "records": 1} {
+	for table, want := range map[string]int64{"categories": 1, "items": 1, "records": 1, "record_types": 1} {
 		if got := e.count(t, "SELECT count(*) FROM "+table); got != want {
 			t.Errorf("%s holds %d rows, want %d", table, got, want)
 		}
@@ -105,6 +110,9 @@ func TestDBVersionOneWritesGet409AndChangeNothing(t *testing.T) {
 	}
 	if got := e.text(t, "SELECT name || '/' || value FROM records WHERE id = $1", record); got != "orig-name/orig-value" {
 		t.Errorf("record = %q, want orig-name/orig-value", got)
+	}
+	if got := e.text(t, "SELECT name || '/' || is_hidden FROM record_types WHERE id = $1", recordType); got != "orig-type/true" {
+		t.Errorf("record type = %q, want orig-type/true", got)
 	}
 
 	e.createCategory(t, userA, "version 2 works", &v2).expect(t, 201, "")

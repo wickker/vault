@@ -60,6 +60,18 @@ type ServerInterface interface {
 	// (PUT /keys/verifier)
 	SetKeyVerifier(c *gin.Context)
 
+	// (GET /record-types)
+	GetRecordTypes(c *gin.Context)
+
+	// (POST /record-types)
+	CreateRecordType(c *gin.Context)
+
+	// (DELETE /record-types/{recordTypeId})
+	DeleteRecordType(c *gin.Context, recordTypeId int32)
+
+	// (PUT /record-types/{recordTypeId})
+	UpdateRecordType(c *gin.Context, recordTypeId int32)
+
 	// (GET /records)
 	GetRecordsByItem(c *gin.Context, params GetRecordsByItemParams)
 
@@ -318,6 +330,80 @@ func (siw *ServerInterfaceWrapper) SetKeyVerifier(c *gin.Context) {
 	siw.Handler.SetKeyVerifier(c)
 }
 
+// GetRecordTypes operation middleware
+func (siw *ServerInterfaceWrapper) GetRecordTypes(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetRecordTypes(c)
+}
+
+// CreateRecordType operation middleware
+func (siw *ServerInterfaceWrapper) CreateRecordType(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateRecordType(c)
+}
+
+// DeleteRecordType operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRecordType(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "recordTypeId" -------------
+	var recordTypeId int32
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recordTypeId", c.Param("recordTypeId"), &recordTypeId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter recordTypeId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteRecordType(c, recordTypeId)
+}
+
+// UpdateRecordType operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRecordType(c *gin.Context) {
+
+	var err error
+
+	// ------------- Path parameter "recordTypeId" -------------
+	var recordTypeId int32
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recordTypeId", c.Param("recordTypeId"), &recordTypeId, runtime.BindStyledParameterOptions{Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter recordTypeId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateRecordType(c, recordTypeId)
+}
+
 // GetRecordsByItem operation middleware
 func (siw *ServerInterfaceWrapper) GetRecordsByItem(c *gin.Context) {
 
@@ -451,6 +537,10 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/keys", wrapper.CreateKeys)
 	router.PUT(options.BaseURL+"/keys/password", wrapper.UpdatePasswordKey)
 	router.PUT(options.BaseURL+"/keys/verifier", wrapper.SetKeyVerifier)
+	router.GET(options.BaseURL+"/record-types", wrapper.GetRecordTypes)
+	router.POST(options.BaseURL+"/record-types", wrapper.CreateRecordType)
+	router.DELETE(options.BaseURL+"/record-types/:recordTypeId", wrapper.DeleteRecordType)
+	router.PUT(options.BaseURL+"/record-types/:recordTypeId", wrapper.UpdateRecordType)
 	router.GET(options.BaseURL+"/records", wrapper.GetRecordsByItem)
 	router.POST(options.BaseURL+"/records", wrapper.CreateRecord)
 	router.DELETE(options.BaseURL+"/records/:recordId", wrapper.DeleteRecord)
@@ -946,6 +1036,169 @@ func (response SetKeyVerifier5XXJSONResponse) VisitSetKeyVerifierResponse(w http
 	return json.NewEncoder(w).Encode(response.Body)
 }
 
+type GetRecordTypesRequestObject struct {
+}
+
+type GetRecordTypesResponseObject interface {
+	VisitGetRecordTypesResponse(w http.ResponseWriter) error
+}
+
+type GetRecordTypes200JSONResponse []RecordTypeWithCount
+
+func (response GetRecordTypes200JSONResponse) VisitGetRecordTypesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetRecordTypes4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetRecordTypes4XXJSONResponse) VisitGetRecordTypesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type GetRecordTypes5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetRecordTypes5XXJSONResponse) VisitGetRecordTypesResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type CreateRecordTypeRequestObject struct {
+	Body *CreateRecordTypeJSONRequestBody
+}
+
+type CreateRecordTypeResponseObject interface {
+	VisitCreateRecordTypeResponse(w http.ResponseWriter) error
+}
+
+type CreateRecordType201JSONResponse RecordType
+
+func (response CreateRecordType201JSONResponse) VisitCreateRecordTypeResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type CreateRecordType4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateRecordType4XXJSONResponse) VisitCreateRecordTypeResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type CreateRecordType5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateRecordType5XXJSONResponse) VisitCreateRecordTypeResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type DeleteRecordTypeRequestObject struct {
+	RecordTypeId int32 `json:"recordTypeId"`
+}
+
+type DeleteRecordTypeResponseObject interface {
+	VisitDeleteRecordTypeResponse(w http.ResponseWriter) error
+}
+
+type DeleteRecordType204Response struct {
+}
+
+func (response DeleteRecordType204Response) VisitDeleteRecordTypeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRecordType4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteRecordType4XXJSONResponse) VisitDeleteRecordTypeResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type DeleteRecordType5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteRecordType5XXJSONResponse) VisitDeleteRecordTypeResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type UpdateRecordTypeRequestObject struct {
+	RecordTypeId int32 `json:"recordTypeId"`
+	Body         *UpdateRecordTypeJSONRequestBody
+}
+
+type UpdateRecordTypeResponseObject interface {
+	VisitUpdateRecordTypeResponse(w http.ResponseWriter) error
+}
+
+type UpdateRecordType200JSONResponse RecordType
+
+func (response UpdateRecordType200JSONResponse) VisitUpdateRecordTypeResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type UpdateRecordType4XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateRecordType4XXJSONResponse) VisitUpdateRecordTypeResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
+type UpdateRecordType5XXJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateRecordType5XXJSONResponse) VisitUpdateRecordTypeResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+
+	return json.NewEncoder(w).Encode(response.Body)
+}
+
 type GetRecordsByItemRequestObject struct {
 	Params GetRecordsByItemParams
 }
@@ -1154,6 +1407,18 @@ type StrictServerInterface interface {
 
 	// (PUT /keys/verifier)
 	SetKeyVerifier(ctx context.Context, request SetKeyVerifierRequestObject) (SetKeyVerifierResponseObject, error)
+
+	// (GET /record-types)
+	GetRecordTypes(ctx context.Context, request GetRecordTypesRequestObject) (GetRecordTypesResponseObject, error)
+
+	// (POST /record-types)
+	CreateRecordType(ctx context.Context, request CreateRecordTypeRequestObject) (CreateRecordTypeResponseObject, error)
+
+	// (DELETE /record-types/{recordTypeId})
+	DeleteRecordType(ctx context.Context, request DeleteRecordTypeRequestObject) (DeleteRecordTypeResponseObject, error)
+
+	// (PUT /record-types/{recordTypeId})
+	UpdateRecordType(ctx context.Context, request UpdateRecordTypeRequestObject) (UpdateRecordTypeResponseObject, error)
 
 	// (GET /records)
 	GetRecordsByItem(ctx context.Context, request GetRecordsByItemRequestObject) (GetRecordsByItemResponseObject, error)
@@ -1546,6 +1811,126 @@ func (sh *strictHandler) SetKeyVerifier(ctx *gin.Context) {
 	}
 }
 
+// GetRecordTypes operation middleware
+func (sh *strictHandler) GetRecordTypes(ctx *gin.Context) {
+	var request GetRecordTypesRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRecordTypes(ctx, request.(GetRecordTypesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecordTypes")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(GetRecordTypesResponseObject); ok {
+		if err := validResponse.VisitGetRecordTypesResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRecordType operation middleware
+func (sh *strictHandler) CreateRecordType(ctx *gin.Context) {
+	var request CreateRecordTypeRequestObject
+
+	var body CreateRecordTypeJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateRecordType(ctx, request.(CreateRecordTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRecordType")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(CreateRecordTypeResponseObject); ok {
+		if err := validResponse.VisitCreateRecordTypeResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRecordType operation middleware
+func (sh *strictHandler) DeleteRecordType(ctx *gin.Context, recordTypeId int32) {
+	var request DeleteRecordTypeRequestObject
+
+	request.RecordTypeId = recordTypeId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteRecordType(ctx, request.(DeleteRecordTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRecordType")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(DeleteRecordTypeResponseObject); ok {
+		if err := validResponse.VisitDeleteRecordTypeResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateRecordType operation middleware
+func (sh *strictHandler) UpdateRecordType(ctx *gin.Context, recordTypeId int32) {
+	var request UpdateRecordTypeRequestObject
+
+	request.RecordTypeId = recordTypeId
+
+	var body UpdateRecordTypeJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.Status(http.StatusBadRequest)
+		ctx.Error(err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateRecordType(ctx, request.(UpdateRecordTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateRecordType")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.Error(err)
+		ctx.Status(http.StatusInternalServerError)
+	} else if validResponse, ok := response.(UpdateRecordTypeResponseObject); ok {
+		if err := validResponse.VisitUpdateRecordTypeResponse(ctx.Writer); err != nil {
+			ctx.Error(err)
+		}
+	} else if response != nil {
+		ctx.Error(fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetRecordsByItem operation middleware
 func (sh *strictHandler) GetRecordsByItem(ctx *gin.Context, params GetRecordsByItemParams) {
 	var request GetRecordsByItemRequestObject
@@ -1671,37 +2056,43 @@ func (sh *strictHandler) UpdateRecord(ctx *gin.Context, recordId int32) {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
-	"1nISy6uJB0Jfk8nfAQAA//9Ol1lDbjUAAA==",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

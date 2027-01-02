@@ -2,9 +2,40 @@ package services
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/oapi-codegen/nullable"
 	"vault/db/sqlc"
 	"vault/openapi"
 )
+
+// The three record queries select the same columns, so their rows convert to this one.
+type recordRow = sqlc.ListRecordsByItemIdRow
+
+func recordResponse(r recordRow) openapi.Record {
+	recordType := nullable.NewNullNullable[openapi.RecordType]()
+	if r.TypeID.Valid {
+		recordType = nullable.NewNullableWithValue(openapi.RecordType{
+			Id:         r.TypeID.Int32,
+			Name:       r.TypeName.String,
+			IsHidden:   r.TypeIsHidden.Bool,
+			EncVersion: openapi.EncVersion(r.TypeEncVersion.Int16),
+		})
+	}
+	return openapi.Record{
+		Id:         r.ID,
+		Name:       r.Name,
+		Value:      r.Value,
+		EncVersion: openapi.EncVersion(r.EncVersion),
+		RecordType: recordType,
+	}
+}
+
+// requestedType is the type a write names. It is invalid when the field is null or missing.
+func requestedType(field nullable.Nullable[int32]) pgtype.Int4 {
+	id, err := field.Get()
+	return pgtype.Int4{Int32: id, Valid: err == nil}
+}
 
 func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.GetRecordsByItemRequestObject) (openapi.GetRecordsByItemResponseObject, error) {
 	userID, logger, err := v.caller(ctx)
@@ -35,12 +66,7 @@ func (v *VaultService) GetRecordsByItem(ctx context.Context, request openapi.Get
 
 	records := make([]openapi.Record, len(recordsByItem))
 	for i, r := range recordsByItem {
-		records[i] = openapi.Record{
-			Id:         r.ID,
-			Name:       r.Name,
-			Value:      r.Value,
-			EncVersion: openapi.EncVersion(r.EncVersion),
-		}
+		records[i] = recordResponse(r)
 	}
 	return openapi.GetRecordsByItem200JSONResponse{
 		Id:         item.ID,
@@ -73,18 +99,23 @@ func (v *VaultService) CreateRecord(ctx context.Context, request openapi.CreateR
 		return openapi.CreateRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 
-	record, err := v.queries.CreateRecord(ctx, sqlc.CreateRecordParams{Name: request.Body.Name, Value: request.Body.Value, ItemID: item.ID, EncVersion: int16(version)})
+	record, err := v.queries.CreateRecord(ctx, sqlc.CreateRecordParams{
+		Name:         request.Body.Name,
+		Value:        request.Body.Value,
+		ItemID:       item.ID,
+		EncVersion:   int16(version),
+		RecordTypeID: requestedType(request.Body.RecordTypeId),
+		ClerkUserID:  userID,
+	})
 	if err != nil {
 		logger.Err(err).Int32("item_id", request.Body.ItemId).Msg("Unable to create record.")
+		if isNotFound(err) {
+			return openapi.CreateRecord4XXJSONResponse(notFound()), nil
+		}
 		return openapi.CreateRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 
-	return openapi.CreateRecord201JSONResponse{
-		Id:         record.ID,
-		Name:       record.Name,
-		Value:      request.Body.Value,
-		EncVersion: version,
-	}, nil
+	return openapi.CreateRecord201JSONResponse(recordResponse(recordRow(record))), nil
 }
 
 func (v *VaultService) DeleteRecord(ctx context.Context, request openapi.DeleteRecordRequestObject) (openapi.DeleteRecordResponseObject, error) {
@@ -120,11 +151,13 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 	}
 
 	record, err := v.queries.UpdateRecord(ctx, sqlc.UpdateRecordParams{
-		Name:        request.Body.Name,
-		Value:       request.Body.Value,
-		ID:          request.RecordId,
-		ClerkUserID: userID,
-		EncVersion:  int16(version),
+		Name:          request.Body.Name,
+		Value:         request.Body.Value,
+		ID:            request.RecordId,
+		ClerkUserID:   userID,
+		EncVersion:    int16(version),
+		SetRecordType: request.Body.RecordTypeId.IsSpecified(),
+		RecordTypeID:  requestedType(request.Body.RecordTypeId),
 	})
 	if err != nil {
 		logger.Err(err).Int32("record_id", request.RecordId).Msg("Unable to update record.")
@@ -134,10 +167,5 @@ func (v *VaultService) UpdateRecord(ctx context.Context, request openapi.UpdateR
 		return openapi.UpdateRecord5XXJSONResponse(serverError(ctx)), nil
 	}
 
-	return openapi.UpdateRecord200JSONResponse{
-		Id:         record.ID,
-		Value:      request.Body.Value,
-		Name:       record.Name,
-		EncVersion: version,
-	}, nil
+	return openapi.UpdateRecord200JSONResponse(recordResponse(recordRow(record))), nil
 }

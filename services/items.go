@@ -29,7 +29,7 @@ func (v *VaultService) GetItems(ctx context.Context, request openapi.GetItemsReq
 		result = append(result, openapi.Item{
 			Id:         item.ID,
 			Name:       item.Name,
-			CreatedAt:  item.CreatedAt.Time.String(),
+			CreatedAt:  wireTime(item.CreatedAt),
 			CategoryId: item.CategoryID.Int32,
 			EncVersion: openapi.EncVersion(item.EncVersion),
 		})
@@ -66,7 +66,7 @@ func (v *VaultService) CreateItem(ctx context.Context, request openapi.CreateIte
 	return openapi.CreateItem201JSONResponse{
 		Name:       item.Name,
 		Id:         item.ID,
-		CreatedAt:  item.CreatedAt.Time.String(),
+		CreatedAt:  wireTime(item.CreatedAt),
 		CategoryId: item.CategoryID.Int32,
 		EncVersion: openapi.EncVersion(item.EncVersion),
 	}, nil
@@ -148,7 +148,7 @@ func (v *VaultService) UpdateItem(ctx context.Context, request openapi.UpdateIte
 	return openapi.UpdateItem200JSONResponse{
 		Id:         item.ID,
 		Name:       item.Name,
-		CreatedAt:  item.CreatedAt.Time.String(),
+		CreatedAt:  wireTime(item.CreatedAt),
 		CategoryId: item.CategoryID.Int32,
 		EncVersion: openapi.EncVersion(item.EncVersion),
 	}, nil
