@@ -165,7 +165,7 @@ An ordinary 30-character name fits the one-line message slot at 390 px wide. Wid
 
 Every PR targets `release/record-types` in its repo. A merge to `main` deploys, so nothing reaches production until the release PRs.
 
-1. R-BE: with the owner's go, apply `v07.sql` then `v08.sql` to Neon with `psql`. Then merge vault's release branch, and Railway deploys it. Both files only add, so the running API keeps working between the two steps. The release also carries the fix for "Invalid DateTime" on iPhone (vault #58).
+1. R-BE: with the owner's go, create a Neon restore branch. Then apply `v07.sql` and `v08.sql` to Neon `main` with `psql --single-transaction`, as `neondb_owner`, because only tables it owns give `vault_app` its rights by default. Check that `vault_app` has `SELECT`, `INSERT` and `UPDATE` on `record_types` and `USAGE` on its sequence, and that the record count is unchanged. Then merge vault's release branch, and Railway deploys it. Both files only add, so the running API keeps working between the two steps. The release also carries the fix for "Invalid DateTime" on iPhone (vault #58).
 2. Check production: the live frontend still lists, adds and edits records.
 3. R-FE: with the owner's go, merge the frontend's release branch. Sevalla deploys it.
 
