@@ -1,6 +1,6 @@
 # Record types plan
 
-## Status: plan and frames approved 2027-01-01. PRs 1 and 2 built
+## Status: plan and frames approved 2027-01-01. Every PR but S2 is merged into `release/record-types`. Nothing is released
 
 ## What changes
 
@@ -165,7 +165,7 @@ An ordinary 30-character name fits the one-line message slot at 390 px wide. Wid
 
 Every PR targets `release/record-types` in its repo. A merge to `main` deploys, so nothing reaches production until the release PRs.
 
-1. R-BE: with the owner's go, apply `v07.sql` then `v08.sql` to Neon with `psql`. Then merge vault's release branch, and Railway deploys it. Both files only add, so the running API keeps working between the two steps.
+1. R-BE: with the owner's go, apply `v07.sql` then `v08.sql` to Neon with `psql`. Then merge vault's release branch, and Railway deploys it. Both files only add, so the running API keeps working between the two steps. The release also carries the fix for "Invalid DateTime" on iPhone (vault #58).
 2. Check production: the live frontend still lists, adds and edits records.
 3. R-FE: with the owner's go, merge the frontend's release branch. Sevalla deploys it.
 
@@ -227,31 +227,31 @@ Review-gated: PRs 4 and 5 change what you see and do, so each waits for the owne
 
 ## PR 4: add a type
 
-- [ ] Depends on: PR 3.
-- [ ] Files: `src/components/Item/RecordTypeSelect/**`, `src/components/Item/RecordModal/index.tsx`, `src/components/commons/Options/index.tsx`, `src/components/commons/Menu/index.tsx` (a title, a maximum height, a footer that stays put, and the backdrop rule), `src/hooks/queries/useRecordType.ts`, `src/services/index.ts`, `src/utils/constants/queryKeys.ts`, `src/utils/functions/recordTypeName.ts` and its test, `src/App.tsx` (the query cache honours `meta.silent`, as the mutation cache does), and verify's `features/record-types.md`, `records.md`, `auth.md`, `cross-user-isolation.md`, `smoke.sh` and `SKILL.md`.
-- [ ] Change: the Type list loads your types and opens the New Type form.
-- [ ] Keyboard: no code for it. When Name gets a normal focus, iOS moves the sheet above the keyboard and puts it back after. Tested on an iOS 27.3 simulator, in Safari and as an installed app. Placing the sheet from `visualViewport` left it stuck mid-screen in the installed app. Add type must not take focus from Name (`preventDefault` on `mousedown`), or the keyboard closes before Value gets the cursor.
-- [ ] Failed second save: a record that won't decrypt keeps its custom type. The form opens with that type selected, and a save sends its ID. A built-in type still opens as Password, because its name is in the part that won't decrypt.
-- [ ] Result: you add "Membership Number" on one item and pick it on another.
-- [ ] Unit: `recordTypeName.test.ts` covers every row of **Name rules**, accents, a non-Latin name, an emoji, 30 and 31 characters, and a name that differs from another only by case or spacing.
-- [ ] Live: `smoke.sh` adds `membership number`, saves a record with it, reloads, unlocks, and picks it on a second item. It then tries `PIN` and taps Use Pin, and tries a blank name, `***`, 31 characters, and a duplicate of 30 capital Ws. It adds `Emergency Contact Phone Number` and `WORLDWIDE MEMBERSHIP NUMBER ID` for the long-name frames. With `net_fail_start` it fails the GET, then the POST, then the PUT, and lifts each one before the next. It also double-clicks Add type, closes an error toast while the form is open, and reads which element has focus after a type is added. Pass: the screens match frames `L1-a`, `L1-e`, `L1-f`, `N1-a`, `N1-b`, `N1-d` to `N1-i`, `F2-a` to `F2-c` and `I1-a` to `I1-c`. With 30 capital Ws as the type, the copy icon stays on the item page. The double click sends one POST. Closing the toast keeps the sheet and the typed name. Focus is on Value. The HAR, the storage and the database never hold the typed name. B sees none of A's types.
+- [x] Depends on: PR 3.
+- [x] Files: `src/components/Item/RecordTypeSelect/**`, `src/components/Item/RecordModal/index.tsx`, `src/components/commons/Options/index.tsx`, `src/components/commons/Menu/index.tsx` (a title, a maximum height, a footer that stays put, and the backdrop rule), `src/hooks/queries/useRecordType.ts`, `src/services/index.ts`, `src/utils/constants/queryKeys.ts`, `src/utils/functions/recordTypeName.ts` and its test, `src/App.tsx` (the query cache honours `meta.silent`, as the mutation cache does), and verify's `features/record-types.md`, `records.md`, `auth.md`, `cross-user-isolation.md`, `smoke.sh` and `SKILL.md`.
+- [x] Change: the Type list loads your types and opens the New Type form.
+- [x] Keyboard: no code for it. When Name gets a normal focus, iOS moves the sheet above the keyboard and puts it back after. Tested on an iOS 27.3 simulator, in Safari and as an installed app. Placing the sheet from `visualViewport` left it stuck mid-screen in the installed app. Add type must not take focus from Name (`preventDefault` on `mousedown`), or the keyboard closes before Value gets the cursor.
+- [x] Failed second save: a record that won't decrypt keeps its custom type. The form opens with that type selected, and a save sends its ID. A built-in type still opens as Password, because its name is in the part that won't decrypt.
+- [x] Result: you add "Membership Number" on one item and pick it on another.
+- [x] Unit: `recordTypeName.test.ts` covers every row of **Name rules**, accents, a non-Latin name, an emoji, 30 and 31 characters, and a name that differs from another only by case or spacing.
+- [x] Live: `smoke.sh` adds `membership number`, saves a record with it, reloads, unlocks, and picks it on a second item. It then tries `PIN` and taps Use Pin, and tries a blank name, `***`, 31 characters, and a duplicate of 30 capital Ws. It adds `Emergency Contact Phone Number` and `WORLDWIDE MEMBERSHIP NUMBER ID` for the long-name frames. With `net_fail_start` it fails the GET, then the POST, then the PUT, and lifts each one before the next. It also double-clicks Add type, closes an error toast while the form is open, and reads which element has focus after a type is added. Pass: the screens match frames `L1-a`, `L1-e`, `L1-f`, `N1-a`, `N1-b`, `N1-d` to `N1-i`, `F2-a` to `F2-c` and `I1-a` to `I1-c`. With 30 capital Ws as the type, the copy icon stays on the item page. The double click sends one POST. Closing the toast keeps the sheet and the typed name. Focus is on Value. The HAR, the storage and the database never hold the typed name. B sees none of A's types.
 - [ ] Live, on the owner's iPhone: `N1-c`. Pass: the sheet, its message and both buttons show above the keyboard. After "Add type" the cursor is in Value and the keyboard is still up. Once the keyboard closes, the sheet is back on the bottom edge. Check it in the installed app and in a Safari tab.
-- [ ] Perf: the time from tapping Type to the list showing, with 50 types cached, base first with the eight built-in types. Fails if the median of 20 is over 100 ms. The gzipped JavaScript may grow by at most 6 kB.
-- [ ] Review: the owner reviews before merge.
+- [x] Perf: the time from tapping Type to the list showing, with 50 types cached, base first with the eight built-in types. Fails if the median of 20 is over 100 ms. The gzipped JavaScript may grow by at most 6 kB.
+- [x] Review: the owner reviews before merge.
 
 ## PR 5: update and delete a type
 
-- [ ] Depends on: PR 4.
-- [ ] Files: `src/components/Item/RecordTypeSelect/**`, `src/hooks/queries/useRecordType.ts`, `src/components/Item/index.tsx`, `src/components/commons/SwipeX/index.tsx`, and verify's `features/record-types.md`, `records.md`, `items.md`, `smoke.sh` and `SKILL.md`.
-- [ ] Change: an edit icon on each of your types opens Update Type, which has the trash icon. Swiping a row left opens the same confirm dialog.
-- [ ] Swipe: `SwipeX` takes a class name, because its 80 px minimum height and round corners don't fit a 48 px row. It also cancels its 500 ms timer when you drag back. Today the timer still runs, so the dialog opens after you change your mind. The fix covers vault items too.
-- [ ] Accessibility: a listbox may hold only options, so the edit buttons sit outside the listbox element and line up with its rows through the grid. Each is named `Edit <type>`.
-- [ ] Cache: an update or delete refreshes the types and every cached item's records. If a new record had the deleted type selected, its Type goes back to Password.
-- [ ] Result: you fix a typo once and every record shows the new name.
-- [ ] Unit: the duplicate check ignores the type being edited, so `gym Number` can become `Gym Number`.
-- [ ] Live: `smoke.sh` adds types until there are eight, for `L1-d`. It fails an update, then a delete, with `net_fail_start`. Then, with requests working, it renames a type used by records in two items, turns Hide value off, and deletes the type. Before the delete, it reveals a value, turns Hide value off and on again, and cancels the confirm dialog once. Pass: both items show the new name, and still do after the delete. The value is plain while Hide value is off, and back to stars once it's on again. Cancel leaves Update Type open. The dialog says 2 records for that type, 1 for a type with one record and none for an unused type, and each number matches `psql`. It then swipes a second type three ways: 110 px and release (slides back, no dialog), past 140 px and back within 500 ms (no dialog), and past 140 px then Delete (one DELETE, and the row goes). It swipes a vault item past 140 px and cancels, and the item looks as it did before. The screens match `L1-b`, `L1-c`, `L1-d`, `L1-g`, `U1-a` to `U1-f`, `D1-a` to `D1-e`, `L2-a`, `L2-b` and `L3-a` to `L3-d`. Tab reaches each edit button, and Escape closes only the top dialog.
-- [ ] Perf: the number of requests after a rename from an item page. Pass: one PUT, one `GET /record-types` at most, and one `GET /records` for the open item. Fails if it refetches items that aren't on screen.
-- [ ] Review: the owner reviews before merge.
+- [x] Depends on: PR 4.
+- [x] Files: `src/components/Item/RecordTypeSelect/**`, `src/hooks/queries/useRecordType.ts`, `src/components/Item/index.tsx`, `src/components/commons/SwipeX/index.tsx`, and verify's `features/record-types.md`, `records.md`, `items.md`, `smoke.sh` and `SKILL.md`.
+- [x] Change: an edit icon on each of your types opens Update Type, which has the trash icon. Swiping a row left opens the same confirm dialog.
+- [x] Swipe: `SwipeX` takes a class name, because its 80 px minimum height and round corners don't fit a 48 px row. It also cancels its 500 ms timer when you drag back. Today the timer still runs, so the dialog opens after you change your mind. The fix covers vault items too.
+- [x] Accessibility: a listbox may hold only options, so the edit buttons sit outside the listbox element and line up with its rows through the grid. Each is named `Edit <type>`.
+- [x] Cache: an update or delete refreshes the types and every cached item's records. If a new record had the deleted type selected, its Type goes back to Password.
+- [x] Result: you fix a typo once and every record shows the new name.
+- [x] Unit: the duplicate check ignores the type being edited, so `gym Number` can become `Gym Number`.
+- [x] Live: `smoke.sh` adds types until there are eight, for `L1-d`. It fails an update, then a delete, with `net_fail_start`. Then, with requests working, it renames a type used by records in two items, turns Hide value off, and deletes the type. Before the delete, it reveals a value, turns Hide value off and on again, and cancels the confirm dialog once. Pass: both items show the new name, and still do after the delete. The value is plain while Hide value is off, and back to stars once it's on again. Cancel leaves Update Type open. The dialog says 2 records for that type, 1 for a type with one record and none for an unused type, and each number matches `psql`. It then swipes a second type three ways: 110 px and release (slides back, no dialog), past 140 px and back within 500 ms (no dialog), and past 140 px then Delete (one DELETE, and the row goes). It swipes a vault item past 140 px and cancels, and the item looks as it did before. The screens match `L1-b`, `L1-c`, `L1-d`, `L1-g`, `U1-a` to `U1-f`, `D1-a` to `D1-e`, `L2-a`, `L2-b` and `L3-a` to `L3-d`. Tab reaches each edit button, and Escape closes only the top dialog.
+- [x] Perf: the number of requests after a rename from an item page. Pass: one PUT, one `GET /record-types` at most, and one `GET /records` for the open item. Fails if it refetches items that aren't on screen.
+- [x] Review: the owner reviews before merge.
 
 ## PR S2: frontend sync
 
