@@ -1,6 +1,6 @@
 # Record types plan
 
-## Status: plan and frames approved 2027-01-01. Every PR but S2 is merged into `release/record-types`. Nothing is released
+## Status: plan and frames approved 2027-01-01. Every PR is merged into `release/record-types`. Nothing is released
 
 ## What changes
 
@@ -255,7 +255,7 @@ Review-gated: PRs 4 and 5 change what you see and do, so each waits for the owne
 
 ## PR S2: frontend sync
 
-- [ ] Run `/maintain-verification-skill` in vaultfrontend and land its fixes as their own PR.
+- [x] Run `/maintain-verification-skill` in vaultfrontend and land its fixes as their own PR.
 
 ## What stays unproven
 
