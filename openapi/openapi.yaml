@@ -771,6 +771,8 @@ components:
           type: string
         created_at:
           type: string
+          description: RFC 3339 in UTC, always with 6 decimal places, so the dates also sort as text.
+          example: "2026-12-13T11:06:39.926610Z"
         category_id:
           type: integer
           format: int32

@@ -19,3 +19,8 @@ func containsPattern(p *string) pgtype.Text {
 	}
 	return pgtype.Text{}
 }
+
+// wireTime keeps trailing zeros, which time.RFC3339Nano drops, because the frontend sorts these dates as text.
+func wireTime(t pgtype.Timestamp) string {
+	return t.Time.Format("2006-01-02T15:04:05.000000Z07:00")
+}

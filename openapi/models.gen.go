@@ -77,8 +77,10 @@ type Error struct {
 
 // Item defines model for Item.
 type Item struct {
-	CategoryId int32  `json:"category_id"`
-	CreatedAt  string `json:"created_at"`
+	CategoryId int32 `json:"category_id"`
+
+	// CreatedAt RFC 3339 in UTC, always with 6 decimal places, so the dates also sort as text.
+	CreatedAt string `json:"created_at"`
 
 	// EncVersion 2: the browser encrypted the name, and for a record the value, and the server stores and returns them exactly as sent. 1: rows from before the redesign, which the server returns as stored. The server holds no key, so a write with version 1, or without a version, gets 409.
 	EncVersion EncVersion `json:"enc_version"`
